@@ -48,7 +48,7 @@ export default function SignIn() {
         setUser({
           id: session.user.id,
           email: session.user.email as string,
-          role: session.user.role as string,
+          role: session.user.app_metadata?.role ?? "user",
         });
         navigate("/");
       }
@@ -62,7 +62,7 @@ export default function SignIn() {
       provider: "google",
       options: {
         queryParams: { access_type: "offline", prompt: "consent" },
-        redirectTo: `${import.meta.env.VITE_SUPABASE_BASE_URL}/auth/callback`, // 로그인 후에 돌아올 URL https://your-sevice-domain.com
+        redirectTo: `${window.location.origin}/auth/callback`, // 현재 사이트 주소 사용
       },
     });
 
@@ -86,14 +86,14 @@ export default function SignIn() {
       }
 
       if (user && session) {
-        // data는 2개의 데이터를 전달한다.
-        // 1. session
-        // 2. user
         setUser({
           id: user.id,
           email: user.email as string,
-          role: user.role as string,
+
+          // ★ 수정 3: 관리자 권한 가져오기
+          role: user.app_metadata?.role ?? "user",
         });
+
         toast.success("로그인을 성공하였습니다.");
         navigate("/");
       }

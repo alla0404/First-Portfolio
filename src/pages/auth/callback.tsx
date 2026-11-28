@@ -3,8 +3,14 @@ import { useNavigate } from "react-router";
 import { supabase } from "@/lib/supabase";
 import { toast } from "sonner";
 
+// ★ 추가 1: Zustand 불러오기
+import { useAuthStore } from "@/stores";
+
 export default function Authcallback() {
   const navigate = useNavigate();
+
+  // ★ 추가 2: 사용자 정보 저장 함수
+  const setUser = useAuthStore((state) => state.setUser);
 
   useEffect(() => {
     const handleAuthCallback = async () => {
@@ -20,25 +26,36 @@ export default function Authcallback() {
           "세션 처리 오류, 다시 로그인 페이지로 리디렉션합니다.",
           sessionError,
         );
+
         toast.error("로그인 처리 중 오류가 발생했습니다.");
 
-        // 로그인 페이지로 리디렉현
         navigate("/sign-in");
         return;
       }
 
-      // 3. 세션이 정상인 경우: DB 삽입 로직은 이미 Trigger가 처리했으므로,
-      // 별도의 public.user 삽입 코드 없이 바로 메인 페이지로 리디렉션합니다.
+      // ★ 추가 3: Supabase 사용자 정보 가져오기
+      const user = session.user;
 
-      // 메인 페이지로 리디렉션
+      // ★ 추가 4: Zustand에 사용자 정보 저장
+      setUser({
+        id: user.id,
+        email: user.email ?? "",
+        role: user.app_metadata?.role === "admin" ? "admin" : "user",
+      });
+
+      // ★ 추가 5: 관리자 권한 확인용 콘솔
+      console.log("Supabase 사용자 권한:", user.app_metadata?.role);
+
+      // 3. 메인 페이지로 이동
       toast.success("로그인을 성공하였습니다.");
       navigate("/");
     };
 
-    // 이 userEffect는 OAuth 리디렉션 후 실행되며,
-    //URL의 "code"나 해시를 통해 Supabase 세션이 이미 저장된 상태일 것입니다.
     handleAuthCallback();
-  }, [navigate]);
+
+    // ★ 수정 6: 의존성 배열에 setUser 추가
+  }, [navigate, setUser]);
+
   return (
     <main className="w-full h-full min-h-180 flex items-center justify-center">
       로그인을 진행 중입니다.

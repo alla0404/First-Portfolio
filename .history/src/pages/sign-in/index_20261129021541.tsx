@@ -16,6 +16,8 @@ import {
   FormMessage,
 } from "@/components/ui";
 import { toast } from "sonner";
+import { useAuthStore } from "@/stores";
+import { useEffect } from "react";
 
 const formSchema = z.object({
   email: z.string().email({
@@ -35,12 +37,45 @@ export default function SignIn() {
       password: "",
     },
   });
+  const setUser = useAuthStore((state) => state.setUser);
 
+  useEffect(() => {
+    const checkSession = async () => {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (session?.user) {
+        setUser({
+          id: session.user.id,
+          email: session.user.email as string,
+          role: session.user.app_metadata?.role ?? "user",
+        });
+        navigate("/");
+      }
+    };
+    checkSession();
+  }, []);
+
+  // 쇼설 로그인(구글 로그인)
+  const handleGoogleSignIn = async () => {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        queryParams: { access_type: "offline", prompt: "consent" },
+        redirectTo: `${window.location.origin}/auth/callback`, // 현재 사이트 주소 사용
+      },
+    });
+
+    if (error) toast.error(error.message);
+  };
+
+  // 일반 로그인
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
-    console.log("로그인 버튼 클릭!");
-
     try {
-      const { data, error } = await supabase.auth.signInWithPassword({
+      const {
+        data: { user, session },
+        error,
+      } = await supabase.auth.signInWithPassword({
         email: values.email,
         password: values.password,
       });
@@ -50,9 +85,15 @@ export default function SignIn() {
         return;
       }
 
-      console.log("data: ", data);
+      if (user && session) {
+        setUser({
+          id: user.id,
+          email: user.email as string,
 
-      if (data) {
+          // ★ 수정 3: 관리자 권한 가져오기
+          role: user.app_metadata?.role ?? "user",
+        });
+
         toast.success("로그인을 성공하였습니다.");
         navigate("/");
       }
@@ -75,9 +116,13 @@ export default function SignIn() {
         </div>
         <div className="grid gap-3">
           {/* 소셜 로그인 */}
-          <Button type="button" variant={"secondary"}>
+          <Button
+            type="button"
+            variant={"secondary"}
+            onClick={handleGoogleSignIn}
+          >
             <img
-              src="/assets/icons/social/smile.jpg"
+              src="/assets/images/google.png"
               alt="@GOOGLE-LOGo"
               className="w-4.5 h-4.5 mr-1"
             />

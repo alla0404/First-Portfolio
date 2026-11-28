@@ -3,16 +3,22 @@ import { useAuthStore } from "@/stores";
 import { Separator } from "../ui";
 import { toast } from "sonner";
 
+// ★ 추가: 관리자 아이콘
+import { ShieldCheck } from "lucide-react";
+
 function AppHeader() {
   const navigate = useNavigate();
 
   const user = useAuthStore((state) => state.user);
 
+  // ★ 추가: 관리자 권한 확인
+  const isAdmin = user?.role === "admin";
+
   const reset = useAuthStore((state) => state.reset);
 
   const handleLogout = async () => {
     try {
-      await reset(); // Zustnd + Supabase 모두 로그아웃
+      await reset(); // Zustand + Supabase 모두 로그아웃
 
       toast.success("로그아웃 되었습니다.");
       navigate("/sign-in");
@@ -71,6 +77,27 @@ function AppHeader() {
                 className="hidden md:block h-4!"
               />
 
+              {/* ★ 추가: 관리자 전용 버튼 */}
+              {isAdmin && (
+                <NavLink
+                  to="/admin/companies"
+                  className="
+                    flex items-center gap-2
+                    rounded-lg
+                    border border-[#F4F7F1]/40
+                    bg-white/10
+                    hover:bg-white/20
+                    px-3 py-2
+                    text-sm font-semibold
+                    whitespace-nowrap
+                    transition-colors
+                  "
+                >
+                  <ShieldCheck size={18} />
+                  관리자
+                </NavLink>
+              )}
+
               <button
                 type="button"
                 onClick={handleLogout}
@@ -105,7 +132,7 @@ function AppHeader() {
           </NavLink>
 
           <NavLink to="/insight" className="font-semibold shrink-0">
-            토픽 인사이트
+            이야기
           </NavLink>
         </nav>
       </div>

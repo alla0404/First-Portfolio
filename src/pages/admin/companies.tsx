@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { supabase } from "@/lib/supabase";
 import { toast } from "sonner";
+// ★ 납부 통계 컴포넌트 추가
+import { PaymentStats } from "@/components/admin/PaymentStats";
 import {
   ShieldCheck,
   Building2,
@@ -9,6 +11,8 @@ import {
   CheckCircle2,
   Ban,
   RefreshCw,
+  Wallet, // ★ 추가
+  XCircle, // ★ 추가
 } from "lucide-react";
 
 // 1. 업체 정보 타입 정의
@@ -22,14 +26,26 @@ interface Company {
   service_area: string;
   specialty: string;
   description: string;
-  company_type: "specialist" | "general";
-  monthly_fee: number;
+  company_type: "specialist" | "general" | null;
+  monthly_fee: number | null;
   status: "pending" | "active" | "rejected" | "suspended";
   created_at: string;
   updated_at: string;
 }
 
-// 2. 업체 상태 한글 표시
+// ★ 2. 납부 정보 타입 정의
+interface CompanyPayment {
+  id: string;
+  company_id: string;
+  amount: number;
+  paid_at: string;
+  period_start: string;
+  period_end: string;
+  confirmed_by: string;
+  memo: string | null;
+}
+
+// 3. 업체 상태 한글 표시
 const STATUS_LABEL = {
   pending: "승인 대기",
   active: "승인 완료",
@@ -37,7 +53,7 @@ const STATUS_LABEL = {
   suspended: "이용 정지",
 };
 
-// 3. 업체 상태별 색상
+// 4. 업체 상태별 색상
 const STATUS_COLOR = {
   pending: "bg-yellow-500/10 text-yellow-500",
   active: "bg-green-500/10 text-green-500",
@@ -45,20 +61,39 @@ const STATUS_COLOR = {
   suspended: "bg-gray-500/10 text-gray-500",
 };
 
+// ★ 한국 시간 기준 오늘 날짜
+const getToday = () =>
+  new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Asia/Seoul",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+
 export default function AdminCompanies() {
   const navigate = useNavigate();
 
-  // 4. 상태 관리
+  // 5. 상태 관리
   const [companies, setCompanies] = useState<Company[]>([]);
+
+  // ★ 납부 기록 상태 관리
+  const [payments, setPayments] = useState<CompanyPayment[]>([]);
+
   const [loading, setLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
 
-  // 5. 관리자 권한 확인 및 업체 목록 불러오기
+  // ★ 버튼 중복 실행 방지
+  const [processingId, setProcessingId] = useState<string | null>(null);
+
+  // ★ 조회 실패 상태
+  const [loadFailed, setLoadFailed] = useState(false);
+
+  // 6. 관리자 권한 확인 및 업체 목록 불러오기
   const fetchCompanies = async () => {
     try {
       setLoading(true);
+      setLoadFailed(false);
 
-      // Supabase에서 현재 로그인 사용자 확인
       const {
         data: { user },
         error: authError,
@@ -67,6 +102,8 @@ export default function AdminCompanies() {
       if (authError || !user) {
         setIsAdmin(false);
         setCompanies([]);
+        setPayments([]);
+
         toast.error("로그인이 필요합니다.");
         navigate("/sign-in", { replace: true });
         return;
@@ -76,6 +113,8 @@ export default function AdminCompanies() {
       if (user.app_metadata?.role !== "admin") {
         setIsAdmin(false);
         setCompanies([]);
+        setPayments([]);
+
         toast.error("관리자만 접근할 수 있습니다.");
         navigate("/", { replace: true });
         return;
@@ -91,21 +130,129 @@ export default function AdminCompanies() {
 
       if (error) throw error;
 
+      // ★ 전체 납부 기록 조회
+      const { data: paymentData, error: paymentError } = await supabase
+        .from("company_payments")
+        .select("*")
+        .order("period_start", { ascending: false });
+
+      if (paymentError) throw paymentError;
+
       setCompanies(data || []);
+      setPayments(paymentData || []);
     } catch (error) {
       console.error("업체 목록 조회 오류:", error);
-      toast.error("업체 목록을 불러오지 못했습니다.");
+
+      setLoadFailed(true);
+      setCompanies([]);
+      setPayments([]);
+
+      toast.error("업체 정보를 불러오지 못했습니다.");
     } finally {
       setLoading(false);
     }
   };
 
-  // 6. 페이지 접속 시 업체 목록 불러오기
+  // 7. 페이지 접속 시 업체 목록 불러오기
   useEffect(() => {
     void fetchCompanies();
   }, []);
 
-  // 7. 업체 상태별 개수 계산
+  // ★ 8. 입금 확인 함수
+  const handleConfirmPayment = async (company: Company) => {
+    if (processingId || loadFailed) return;
+
+    if (company.status !== "pending" || !company.monthly_fee) {
+      toast.error("입금 확인이 가능한 업체가 아닙니다.");
+      return;
+    }
+
+    const amount = company.monthly_fee;
+
+    const confirmed = window.confirm(
+      `${company.company_name}\n` +
+        `월 회비: ${amount.toLocaleString("ko-KR")}원\n\n` +
+        "실제 계좌 입금을 확인하셨습니까?",
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setProcessingId(company.id);
+
+      // ★ Supabase RPC 함수 실행
+      const { error } = await supabase.rpc("confirm_company_payment", {
+        p_company_id: company.id,
+        p_amount: amount,
+      });
+
+      if (error) throw error;
+
+      toast.success("입금 확인이 완료되었습니다.");
+
+      await fetchCompanies();
+    } catch (error) {
+      console.error("입금 확인 오류:", error);
+
+      toast.error(
+        error && typeof error === "object" && "message" in error
+          ? String(error.message)
+          : "입금 확인 중 오류가 발생했습니다.",
+      );
+    } finally {
+      setProcessingId(null);
+    }
+  };
+
+  // ★ 9. 업체 승인 및 거절 함수
+  const handleChangeStatus = async (
+    company: Company,
+    status: "active" | "rejected",
+  ) => {
+    if (processingId || loadFailed) return;
+    if (company.status !== "pending") return;
+
+    const action = status === "active" ? "승인" : "거절";
+
+    const confirmed = window.confirm(
+      `${company.company_name} 업체를 ${action}하시겠습니까?`,
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setProcessingId(company.id);
+
+      const { data, error } = await supabase
+        .from("companies")
+        .update({
+          status,
+        })
+        .eq("id", company.id)
+        .eq("status", "pending")
+        .select("id")
+        .single();
+
+      if (error) throw error;
+      if (!data) throw new Error("변경된 업체가 없습니다.");
+
+      toast.success(`업체 ${action} 처리가 완료되었습니다.`);
+
+      await fetchCompanies();
+    } catch (error) {
+      console.error("업체 상태 변경 오류:", error);
+
+      toast.error(
+        error && typeof error === "object" && "message" in error
+          ? String(error.message)
+          : "업체 상태 변경 중 오류가 발생했습니다.",
+      );
+    } finally {
+      setProcessingId(null);
+    }
+  };
+
+  // 10. 업체 상태별 개수 계산
   const totalCount = companies.length;
 
   const pendingCount = companies.filter(
@@ -120,7 +267,7 @@ export default function AdminCompanies() {
     (company) => company.status === "suspended",
   ).length;
 
-  // 8. 통계 카드 데이터
+  // 11. 통계 카드 데이터
   const stats = [
     {
       label: "전체 등록 업체",
@@ -148,7 +295,7 @@ export default function AdminCompanies() {
     },
   ];
 
-  // 9. 로딩 화면
+  // 12. 로딩 화면
   if (loading) {
     return (
       <div className="flex justify-center items-center min-h-96">
@@ -160,6 +307,23 @@ export default function AdminCompanies() {
 
   // 관리자 이외의 사용자에게 화면 표시 방지
   if (!isAdmin) return null;
+
+  // ★ 조회 오류 화면
+  if (loadFailed) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-96 gap-4">
+        <p>업체 정보를 불러오지 못했습니다.</p>
+
+        <button
+          type="button"
+          onClick={fetchCompanies}
+          className="rounded-xl border px-4 py-2"
+        >
+          다시 시도
+        </button>
+      </div>
+    );
+  }
 
   return (
     <section className="max-w-7xl mx-auto px-4 py-10">
@@ -178,7 +342,8 @@ export default function AdminCompanies() {
         <button
           type="button"
           onClick={fetchCompanies}
-          className="flex items-center gap-2 rounded-xl border px-4 py-2 hover:bg-muted"
+          disabled={processingId !== null}
+          className="flex items-center gap-2 rounded-xl border px-4 py-2 hover:bg-muted disabled:opacity-50"
         >
           <RefreshCw size={18} />
           새로고침
@@ -201,6 +366,9 @@ export default function AdminCompanies() {
         ))}
       </div>
 
+      {/* ★ 회비 납부 통계 추가 */}
+      <PaymentStats companies={companies} payments={payments} />
+
       {/* 업체 목록 */}
       <div className="space-y-5">
         <h2 className="text-2xl font-semibold">등록 신청 업체 목록</h2>
@@ -210,86 +378,261 @@ export default function AdminCompanies() {
             등록된 업체가 없습니다.
           </div>
         ) : (
-          companies.map((company) => (
-            <div key={company.id} className="rounded-2xl border p-6 space-y-5">
-              {/* 업체명 및 상태 */}
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h3 className="text-xl font-bold">{company.company_name}</h3>
+          companies.map((company) => {
+            // ★ 해당 업체의 최근 납부 기록 찾기
+            const payment = payments.find(
+              (item) => item.company_id === company.id,
+            );
 
-                  <p className="text-sm text-muted-foreground mt-1">
-                    {company.company_type === "specialist"
-                      ? "전문 시공업체"
-                      : "종합 인테리어 업체"}
+            // ★ 현재 유효한 납부 기록 확인
+            const today = getToday();
+
+            const validPayment = payments.find(
+              (item) =>
+                item.company_id === company.id &&
+                item.amount === company.monthly_fee &&
+                item.period_start <= today &&
+                item.period_end > today,
+            );
+
+            const isProcessing = processingId === company.id;
+
+            return (
+              <div
+                key={company.id}
+                className="rounded-2xl border p-6 space-y-5"
+              >
+                {/* 업체명 및 상태 */}
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-xl font-bold">
+                      {company.company_name}
+                    </h3>
+
+                    <p className="text-sm text-muted-foreground mt-1">
+                      {company.company_type === "specialist"
+                        ? "전문 시공업체"
+                        : company.company_type === "general"
+                          ? "종합 인테리어 업체"
+                          : "업체 유형 미설정"}
+                    </p>
+                  </div>
+
+                  <span
+                    className={`rounded-full px-3 py-1 text-sm font-medium ${
+                      STATUS_COLOR[company.status]
+                    }`}
+                  >
+                    {STATUS_LABEL[company.status]}
+                  </span>
+                </div>
+
+                <hr className="border-border" />
+
+                {/* 업체 상세 정보 */}
+                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5 text-sm">
+                  <div>
+                    <p className="text-muted-foreground">대표자명</p>
+                    <p className="font-medium mt-1">
+                      {company.representative_name}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-muted-foreground">연락처</p>
+                    <p className="font-medium mt-1">{company.phone}</p>
+                  </div>
+
+                  <div>
+                    <p className="text-muted-foreground">사업자등록번호</p>
+                    <p className="font-medium mt-1">
+                      {company.business_number || "미등록"}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-muted-foreground">활동 지역</p>
+                    <p className="font-medium mt-1">{company.service_area}</p>
+                  </div>
+
+                  <div>
+                    <p className="text-muted-foreground">전문 시공 분야</p>
+                    <p className="font-medium mt-1">{company.specialty}</p>
+                  </div>
+
+                  <div>
+                    <p className="text-muted-foreground">월 회비</p>
+                    <p className="text-lg font-bold text-blue-500 mt-1">
+                      {company.monthly_fee !== null
+                        ? `${company.monthly_fee.toLocaleString("ko-KR")}원`
+                        : "미설정"}
+                    </p>
+                  </div>
+                </div>
+
+                {/* 업체 소개 */}
+                <div className="rounded-xl border p-4">
+                  <p className="text-sm text-muted-foreground mb-2">
+                    업체 소개
+                  </p>
+
+                  <p className="text-sm whitespace-pre-wrap">
+                    {company.description}
                   </p>
                 </div>
 
-                <span
-                  className={`rounded-full px-3 py-1 text-sm font-medium ${
-                    STATUS_COLOR[company.status]
-                  }`}
-                >
-                  {STATUS_LABEL[company.status]}
-                </span>
-              </div>
+                {/* ★ 회비 납부 정보 */}
+                <div className="rounded-xl border p-5 space-y-4">
+                  <div className="flex items-center gap-2">
+                    <Wallet size={20} className="text-green-500" />
 
-              <hr className="border-border" />
+                    <h4 className="font-semibold">회비 납부 정보</h4>
+                  </div>
 
-              {/* 업체 상세 정보 */}
-              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5 text-sm">
-                <div>
-                  <p className="text-muted-foreground">대표자명</p>
-                  <p className="font-medium mt-1">
-                    {company.representative_name}
-                  </p>
+                  <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 text-sm">
+                    <div>
+                      <p className="text-muted-foreground">입금 상태</p>
+
+                      <p
+                        className={`font-semibold mt-1 ${
+                          payment ? "text-green-500" : "text-red-500"
+                        }`}
+                      >
+                        {payment ? "입금 확인 완료" : "입금 미확인"}
+                      </p>
+                    </div>
+
+                    <div>
+                      <p className="text-muted-foreground">확인 금액</p>
+
+                      <p className="font-medium mt-1">
+                        {payment
+                          ? `${payment.amount.toLocaleString("ko-KR")}원`
+                          : "-"}
+                      </p>
+                    </div>
+
+                    <div>
+                      <p className="text-muted-foreground">입금 확인일</p>
+
+                      <p className="font-medium mt-1">
+                        {payment
+                          ? new Date(payment.paid_at).toLocaleDateString(
+                              "ko-KR",
+                              { timeZone: "Asia/Seoul" },
+                            )
+                          : "-"}
+                      </p>
+                    </div>
+
+                    <div>
+                      <p className="text-muted-foreground">이용 시작일</p>
+
+                      <p className="font-medium mt-1">
+                        {payment?.period_start || "-"}
+                      </p>
+                    </div>
+
+                    <div>
+                      <p className="text-muted-foreground">
+                        이용 종료일 (미포함)
+                      </p>
+
+                      <p className="font-medium mt-1">
+                        {payment?.period_end || "-"}
+                      </p>
+                    </div>
+
+                    <div>
+                      <p className="text-muted-foreground">납부 기간 상태</p>
+
+                      <p className="font-medium mt-1">
+                        {validPayment ? "유효" : "유효한 납부 기록 없음"}
+                      </p>
+                    </div>
+                  </div>
                 </div>
 
-                <div>
-                  <p className="text-muted-foreground">연락처</p>
-                  <p className="font-medium mt-1">{company.phone}</p>
-                </div>
+                {/* ★ 관리자 처리 버튼 */}
+                {company.status === "pending" && (
+                  <div className="flex flex-wrap gap-3">
+                    {/* 입금 확인 버튼 */}
+                    <button
+                      type="button"
+                      disabled={
+                        !!payment ||
+                        !company.monthly_fee ||
+                        processingId !== null
+                      }
+                      onClick={() => handleConfirmPayment(company)}
+                      className="
+                        flex items-center gap-2
+                        rounded-xl px-4 py-2
+                        bg-blue-600 hover:bg-blue-700
+                        text-white
+                        disabled:opacity-50
+                        disabled:cursor-not-allowed
+                      "
+                    >
+                      <Wallet size={18} />
 
-                <div>
-                  <p className="text-muted-foreground">사업자등록번호</p>
-                  <p className="font-medium mt-1">
-                    {company.business_number || "미등록"}
-                  </p>
-                </div>
+                      {payment ? "입금 확인 완료" : "입금 확인"}
+                    </button>
 
-                <div>
-                  <p className="text-muted-foreground">활동 지역</p>
-                  <p className="font-medium mt-1">{company.service_area}</p>
-                </div>
+                    {/* 업체 승인 버튼 */}
+                    <button
+                      type="button"
+                      disabled={!validPayment || processingId !== null}
+                      onClick={() => handleChangeStatus(company, "active")}
+                      className="
+                        flex items-center gap-2
+                        rounded-xl px-4 py-2
+                        bg-green-600 hover:bg-green-700
+                        text-white
+                        disabled:opacity-50
+                        disabled:cursor-not-allowed
+                      "
+                    >
+                      <CheckCircle2 size={18} />
+                      업체 승인
+                    </button>
 
-                <div>
-                  <p className="text-muted-foreground">전문 시공 분야</p>
-                  <p className="font-medium mt-1">{company.specialty}</p>
-                </div>
+                    {/* 등록 거절 버튼 */}
+                    <button
+                      type="button"
+                      disabled={!!payment || processingId !== null}
+                      onClick={() => handleChangeStatus(company, "rejected")}
+                      className="
+                        flex items-center gap-2
+                        rounded-xl px-4 py-2
+                        border border-red-500
+                        text-red-500
+                        hover:bg-red-500/10
+                        disabled:opacity-50
+                        disabled:cursor-not-allowed
+                      "
+                    >
+                      <XCircle size={18} />
+                      등록 거절
+                    </button>
 
-                <div>
-                  <p className="text-muted-foreground">월 회비</p>
-                  <p className="text-lg font-bold text-blue-500 mt-1">
-                    {company.monthly_fee?.toLocaleString("ko-KR") ?? "미설정"}원
-                  </p>
-                </div>
-              </div>
+                    {isProcessing && (
+                      <div className="flex items-center gap-2 text-sm">
+                        <RefreshCw size={16} className="animate-spin" />
+                        처리 중...
+                      </div>
+                    )}
+                  </div>
+                )}
 
-              {/* 업체 소개 */}
-              <div className="rounded-xl border p-4">
-                <p className="text-sm text-muted-foreground mb-2">업체 소개</p>
-
-                <p className="text-sm whitespace-pre-wrap">
-                  {company.description}
+                {/* 신청 날짜 */}
+                <p className="text-xs text-muted-foreground">
+                  신청일:{" "}
+                  {new Date(company.created_at).toLocaleDateString("ko-KR")}
                 </p>
               </div>
-
-              {/* 신청 날짜 */}
-              <p className="text-xs text-muted-foreground">
-                신청일:{" "}
-                {new Date(company.created_at).toLocaleDateString("ko-KR")}
-              </p>
-            </div>
-          ))
+            );
+          })
         )}
       </div>
     </section>

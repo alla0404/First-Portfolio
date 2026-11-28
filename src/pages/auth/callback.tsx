@@ -43,9 +43,6 @@ export default function Authcallback() {
         role: user.app_metadata?.role === "admin" ? "admin" : "user",
       });
 
-      // ★ 추가 5: 관리자 권한 확인용 콘솔
-      console.log("Supabase 사용자 권한:", user.app_metadata?.role);
-
       // 3. 메인 페이지로 이동
       toast.success("로그인을 성공하였습니다.");
       navigate("/");

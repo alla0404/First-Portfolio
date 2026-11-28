@@ -3,15 +3,15 @@ import { useAuthStore } from "@/stores";
 import { Separator } from "../ui";
 import { toast } from "sonner";
 
-// ★ 추가: 관리자 아이콘
-import { ShieldCheck } from "lucide-react";
+// ★ 업체 관리 아이콘 추가
+import { ShieldCheck, Building2 } from "lucide-react";
 
 function AppHeader() {
   const navigate = useNavigate();
 
   const user = useAuthStore((state) => state.user);
 
-  // ★ 추가: 관리자 권한 확인
+  // 관리자 권한 확인
   const isAdmin = user?.role === "admin";
 
   const reset = useAuthStore((state) => state.reset);
@@ -62,22 +62,38 @@ function AppHeader() {
             <NavLink to="/insight" className="font-semibold">
               이야기
             </NavLink>
+
+            {/* ★ PC 나의 업체 관리 메뉴 */}
+            {user && (
+              <NavLink
+                to="/paper-hanger/company/dashboard"
+                className={({ isActive }) =>
+                  `flex items-center gap-2 font-semibold
+                  transition-colors ${
+                    isActive ? "text-green-300" : "hover:text-green-300"
+                  }`
+                }
+              >
+                <Building2 size={18} />
+                나의 업체 관리
+              </NavLink>
+            )}
           </nav>
 
           {/* 로그인 UI */}
           {user ? (
             <div className="flex shrink-0 items-center gap-2 md:gap-5">
-              {/* 이메일은 PC에서만 표시 */}
-              <span className="hidden md:block max-w-56 truncate">
+              {/* 이메일은 넓은 PC 화면에서만 표시 */}
+              <span className="hidden xl:block max-w-56 truncate">
                 {user.email}
               </span>
 
               <Separator
                 orientation="vertical"
-                className="hidden md:block h-4!"
+                className="hidden xl:block h-4!"
               />
 
-              {/* ★ 추가: 관리자 전용 버튼 */}
+              {/* 관리자 전용 버튼 */}
               {isAdmin && (
                 <NavLink
                   to="/admin/companies"
@@ -116,12 +132,12 @@ function AppHeader() {
         {/* 모바일 메뉴 */}
         <nav
           className="
-          flex md:hidden
-          items-center gap-5
-          overflow-x-auto
-          whitespace-nowrap
-          pb-1
-        "
+            flex md:hidden
+            items-center gap-5
+            overflow-x-auto
+            whitespace-nowrap
+            pb-1
+          "
         >
           <NavLink to="/" className="font-semibold shrink-0">
             포트폴리오
@@ -134,6 +150,22 @@ function AppHeader() {
           <NavLink to="/insight" className="font-semibold shrink-0">
             이야기
           </NavLink>
+
+          {/* ★ 모바일 나의 업체 관리 메뉴 */}
+          {user && (
+            <NavLink
+              to="/paper-hanger/company/dashboard"
+              className={({ isActive }) =>
+                `flex items-center gap-2 font-semibold shrink-0
+                transition-colors ${
+                  isActive ? "text-green-300" : "hover:text-green-300"
+                }`
+              }
+            >
+              <Building2 size={18} />
+              나의 업체 관리
+            </NavLink>
+          )}
         </nav>
       </div>
     </header>

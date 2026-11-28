@@ -16,6 +16,7 @@ import "./index.css";
 import Portfolio from "./pages/portfolio/index.tsx";
 import PaperHanger from "./pages/paper-hanger/index.tsx";
 import CompanyRegister from "./pages/company/register.tsx";
+import AdminCompanies from "./pages/admin/companies.tsx";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
@@ -36,6 +37,7 @@ createRoot(document.getElementById("root")!).render(
               path="paper-hanger/company/register"
               element={<CompanyRegister />}
             />
+            <Route path="/admin/companies" element={<AdminCompanies />} />
           </Route>
         </Routes>
       </BrowserRouter>

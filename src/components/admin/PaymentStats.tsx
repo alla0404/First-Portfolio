@@ -85,6 +85,54 @@ export function PaymentStats({ companies, payments }: Props) {
     monthlyPayments.map((payment) => payment.company_id),
   ).size;
 
+  // ★ 12-1. 업체 유형별 납부 통계
+  const typeStats = [
+    {
+      type: "specialist",
+      label: "전문 시공업체",
+      color: "bg-green-500",
+    },
+    {
+      type: "general",
+      label: "종합 인테리어 업체",
+      color: "bg-blue-500",
+    },
+    {
+      type: "unknown",
+      label: "미분류 업체",
+      color: "bg-gray-500",
+    },
+  ].map((item) => {
+    // 업체 유형에 해당하는 납부 기록 추출
+    const typePayments = monthlyPayments.filter((payment) => {
+      const company = companies.find(
+        (company) => company.id === payment.company_id,
+      );
+
+      return (company?.company_type ?? "unknown") === item.type;
+    });
+
+    // 유형별 납부 금액 합산
+    const amount = typePayments.reduce(
+      (total, payment) => total + payment.amount,
+      0,
+    );
+
+    // 납부 업체 수 계산 (중복 제외)
+    const count = new Set(typePayments.map((payment) => payment.company_id))
+      .size;
+
+    // 전체 납부 금액 대비 비율 계산
+    const percentage = monthlyRevenue > 0 ? (amount / monthlyRevenue) * 100 : 0;
+
+    return {
+      ...item,
+      amount,
+      count,
+      percentage,
+    };
+  });
+
   // 13. 통계 카드 데이터
   const stats = [
     {
@@ -140,6 +188,50 @@ export function PaymentStats({ companies, payments }: Props) {
             </p>
           </div>
         ))}
+      </div>
+
+      {/* ★ 업체 유형별 회비 납부 통계 */}
+      <div className="rounded-2xl border p-5 space-y-6">
+        <h3 className="text-lg font-semibold">업체 유형별 회비 납부 현황</h3>
+
+        {typeStats
+          .filter((item) => item.type !== "unknown" || item.count > 0)
+          .map((item) => (
+            <div key={item.type} className="space-y-3">
+              {/* 업체 유형 및 납부 금액 */}
+              <div className="flex items-center justify-between">
+                <span className="font-medium">{item.label}</span>
+
+                <span className="font-bold">{formatMoney(item.amount)}</span>
+              </div>
+
+              {/* 막대 그래프 */}
+              <div className="w-full h-3 rounded-full bg-muted overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all duration-500 ${item.color}`}
+                  style={{
+                    width: `${item.percentage}%`,
+                  }}
+                />
+              </div>
+
+              {/* 업체 수 및 비율 */}
+              <div className="flex justify-between text-sm text-muted-foreground">
+                <span>납부 업체 {item.count}개</span>
+
+                <span>{item.percentage.toFixed(1)}%</span>
+              </div>
+            </div>
+          ))}
+
+        {/* 선택 월 총 납부 금액 */}
+        <div className="flex items-center justify-between border-t pt-5">
+          <span className="font-medium">선택 월 총 납부 금액</span>
+
+          <span className="text-xl font-bold text-green-500">
+            {formatMoney(monthlyRevenue)}
+          </span>
+        </div>
       </div>
 
       {/* 납부 이력 */}

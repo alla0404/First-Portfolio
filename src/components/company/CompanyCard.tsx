@@ -1,31 +1,27 @@
 import {
   Building2,
   MapPin,
-  Phone,
-  MessageCircle,
   ShieldCheck,
   Hammer,
+  ArrowRight,
 } from "lucide-react";
 
+import { useNavigate } from "react-router";
+
 import { COMPANY_TYPE_LABEL, type PublicCompany } from "@/types/company.type";
+
+import { CompanyContact } from "./CompanyContact";
 
 interface Props {
   company: PublicCompany;
 }
 
 export function CompanyCard({ company }: Props) {
-  const phone = company.phone?.replace(/[^0-9+]/g, "");
+  const navigate = useNavigate();
 
   return (
-    <article
-      className="
-        flex flex-col gap-4
-        rounded-2xl border bg-card
-        p-5 shadow-sm
-        transition-all hover:shadow-md
-      "
-    >
-      {/* 업체 아이콘 및 승인 표시 */}
+    <article className="flex flex-col gap-4 rounded-2xl border bg-card p-5 shadow-sm transition-all hover:shadow-md">
+      {/* 업체 아이콘 */}
       <div className="flex items-center justify-between">
         <div className="rounded-xl bg-primary/10 p-4">
           <Building2 size={30} className="text-primary" />
@@ -65,44 +61,24 @@ export function CompanyCard({ company }: Props) {
         {company.description || "등록된 소개가 없습니다."}
       </p>
 
-      {/* 연락처 */}
-      <div className="mt-auto space-y-3 border-t pt-4">
-        {phone ? (
-          <>
-            <p className="text-center font-semibold">{company.phone}</p>
+      <div className="mt-auto space-y-4 border-t pt-4">
+        {/* ★ 연락처 공통 컴포넌트 */}
+        <CompanyContact phone={company.phone} />
 
-            <div className="grid grid-cols-2 gap-2">
-              <a
-                href={`tel:${phone}`}
-                className="
-                  flex items-center justify-center gap-2
-                  rounded-lg bg-primary
-                  px-3 py-3 text-sm
-                  text-primary-foreground
-                "
-              >
-                <Phone size={17} />
-                전화 문의
-              </a>
-
-              <a
-                href={`sms:${phone}`}
-                className="
-                  flex items-center justify-center gap-2
-                  rounded-lg border px-3 py-3
-                  text-sm hover:bg-accent
-                "
-              >
-                <MessageCircle size={17} />
-                문자 문의
-              </a>
-            </div>
-          </>
-        ) : (
-          <p className="py-3 text-center text-sm text-muted-foreground">
-            연락처 비공개 업체
-          </p>
-        )}
+        {/* ★ 업체 상세 페이지 이동 */}
+        <button
+          type="button"
+          onClick={() => navigate(`/paper-hanger/companies/${company.id}`)}
+          className="
+            flex w-full items-center justify-center gap-2
+            rounded-xl border px-4 py-3
+            font-semibold hover:bg-accent
+            cursor-pointer
+          "
+        >
+          업체 상세 보기
+          <ArrowRight size={18} />
+        </button>
       </div>
     </article>
   );

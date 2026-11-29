@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { Save, LoaderCircle, Eye, EyeOff } from "lucide-react";
 
@@ -10,46 +10,137 @@ import {
   PROJECT_CATEGORIES,
   MAX_PROJECT_IMAGES,
   type CompanyProjectFormData,
+  type EditableProjectImage,
 } from "@/types/company-project.type";
 
 import { ProjectImageUpload } from "./ProjectImageUpload";
+import { ProjectImageManager } from "./ProjectImageManager";
 
-interface Props {
+// ==========================================
+// 1. 공통 Props
+// ==========================================
+
+interface BaseProps {
   companyType: CompanyType;
+  loading?: boolean;
+  progress?: number;
+}
+
+// ==========================================
+// 2. 신규 등록용 Props
+// ==========================================
+
+interface CreateProps extends BaseProps {
+  mode?: "create";
 
   onSubmit: (
     formData: CompanyProjectFormData,
     files: File[],
     coverIndex: number,
   ) => Promise<void>;
-
-  loading?: boolean;
-  progress?: number;
 }
 
-export function ProjectForm({
-  companyType,
-  onSubmit,
-  loading = false,
-  progress = 0,
-}: Props) {
-  const [formData, setFormData] = useState<CompanyProjectFormData>({
-    title: "",
-    location: "",
-    category: "",
-    description: "",
-    is_public: false,
-  });
+// ==========================================
+// 3. 수정용 Props
+// ==========================================
 
+interface EditProps extends BaseProps {
+  mode: "edit";
+
+  initialData: CompanyProjectFormData;
+
+  initialImages: EditableProjectImage[];
+
+  initialCoverId: string;
+
+  onSubmit: (
+    formData: CompanyProjectFormData,
+    images: EditableProjectImage[],
+    coverId: string,
+  ) => Promise<void>;
+}
+
+type Props = CreateProps | EditProps;
+
+// ==========================================
+// 4. 등록·수정 공용 컴포넌트
+// ==========================================
+
+export function ProjectForm(props: Props) {
+  const { companyType, loading = false, progress = 0 } = props;
+
+  const isEdit = props.mode === "edit";
+
+  // 기본 정보
+  const [formData, setFormData] = useState<CompanyProjectFormData>(
+    props.mode === "edit"
+      ? props.initialData
+      : {
+          title: "",
+          location: "",
+          category: "",
+          description: "",
+          is_public: false,
+        },
+  );
+
+  // 신규 등록용 사진 상태
   const [files, setFiles] = useState<File[]>([]);
 
   const [coverIndex, setCoverIndex] = useState(0);
+
+  // 수정용 사진 상태
+  const [images, setImages] = useState<EditableProjectImage[]>(
+    props.mode === "edit" ? props.initialImages : [],
+  );
+
+  const [coverId, setCoverId] = useState(
+    props.mode === "edit" ? props.initialCoverId : "",
+  );
 
   const [processing, setProcessing] = useState(false);
 
   const disabled = loading || processing;
 
-  // 공통 입력값 변경 함수
+  // 임시 이미지 주소 관리
+  const imagesRef = useRef(images);
+
+  const mountedRef = useRef(false);
+
+  useEffect(() => {
+    mountedRef.current = true;
+
+    return () => {
+      mountedRef.current = false;
+
+      for (const image of imagesRef.current) {
+        if (image.kind === "new") {
+          URL.revokeObjectURL(image.previewUrl);
+        }
+      }
+    };
+  }, []);
+
+  const handleImagesChange = (nextImages: EditableProjectImage[]) => {
+    // 화면을 벗어난 뒤 압축이 완료된 경우
+    if (!mountedRef.current) {
+      for (const image of nextImages) {
+        if (image.kind === "new") {
+          URL.revokeObjectURL(image.previewUrl);
+        }
+      }
+
+      return;
+    }
+
+    imagesRef.current = nextImages;
+    setImages(nextImages);
+  };
+
+  // ==========================================
+  // 5. 공통 입력값 변경
+  // ==========================================
+
   const handleChange = <K extends keyof CompanyProjectFormData>(
     key: K,
     value: CompanyProjectFormData[K],
@@ -60,7 +151,10 @@ export function ProjectForm({
     }));
   };
 
-  // 시공 사례 등록
+  // ==========================================
+  // 6. 등록 및 수정 저장
+  // ==========================================
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
@@ -86,29 +180,60 @@ export function ProjectForm({
       return;
     }
 
-    if (files.length === 0) {
+    // 등록·수정 공통 사진 수 검사
+    const imageCount = isEdit ? images.length : files.length;
+
+    if (imageCount === 0) {
       toast.warning("사진을 한 장 이상 등록해 주세요.");
       return;
     }
 
-    if (files.length > MAX_PROJECT_IMAGES[companyType]) {
+    if (imageCount > MAX_PROJECT_IMAGES[companyType]) {
       toast.warning("최대 사진 등록 수를 초과했습니다.");
       return;
     }
 
-    await onSubmit(formData, files, coverIndex);
+    // ★ 수정 모드
+    if (props.mode === "edit") {
+      if (!images.some((image) => image.id === coverId)) {
+        toast.warning("대표 사진을 선택해 주세요.");
+        return;
+      }
+
+      await props.onSubmit(formData, images, coverId);
+
+      return;
+    }
+
+    // ★ 신규 등록 모드
+    if (
+      !Number.isInteger(coverIndex) ||
+      coverIndex < 0 ||
+      coverIndex >= files.length
+    ) {
+      toast.warning("대표 사진을 선택해 주세요.");
+      return;
+    }
+
+    await props.onSubmit(formData, files, coverIndex);
   };
 
   const inputClass =
     "w-full rounded-xl border bg-background px-4 py-3 outline-none focus:ring-2 focus:ring-primary/30";
 
+  // ==========================================
+  // 7. 화면 출력
+  // ==========================================
+
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       {/* 시공 기본 정보 */}
+
       <section className="rounded-2xl border bg-card p-6 space-y-6">
         <h2 className="text-xl font-bold">시공 기본 정보</h2>
 
         {/* 시공 제목 */}
+
         <div className="space-y-2">
           <label htmlFor="project-title" className="font-semibold">
             시공 제목 *
@@ -132,6 +257,7 @@ export function ProjectForm({
         </div>
 
         {/* 시공 지역 */}
+
         <div className="space-y-2">
           <label htmlFor="project-location" className="font-semibold">
             시공 지역 *
@@ -151,6 +277,7 @@ export function ProjectForm({
         </div>
 
         {/* 시공 분야 */}
+
         <div className="space-y-2">
           <label htmlFor="project-category" className="font-semibold">
             시공 분야 *
@@ -175,6 +302,7 @@ export function ProjectForm({
         </div>
 
         {/* 시공 내용 */}
+
         <div className="space-y-2">
           <label htmlFor="project-description" className="font-semibold">
             시공 내용 *
@@ -198,20 +326,34 @@ export function ProjectForm({
         </div>
       </section>
 
-      {/* 시공 사진 등록 */}
+      {/* ★ 등록·수정에 따른 사진 컴포넌트 변경 */}
+
       <section className="rounded-2xl border bg-card p-6">
-        <ProjectImageUpload
-          companyType={companyType}
-          files={files}
-          onChange={setFiles}
-          coverIndex={coverIndex}
-          onCoverChange={setCoverIndex}
-          disabled={loading}
-          onProcessingChange={setProcessing}
-        />
+        {isEdit ? (
+          <ProjectImageManager
+            companyType={companyType}
+            images={images}
+            coverId={coverId}
+            onChange={handleImagesChange}
+            onCoverChange={setCoverId}
+            disabled={loading}
+            onProcessingChange={setProcessing}
+          />
+        ) : (
+          <ProjectImageUpload
+            companyType={companyType}
+            files={files}
+            onChange={setFiles}
+            coverIndex={coverIndex}
+            onCoverChange={setCoverIndex}
+            disabled={loading}
+            onProcessingChange={setProcessing}
+          />
+        )}
       </section>
 
       {/* 공개 설정 */}
+
       <section className="rounded-2xl border bg-card p-6 space-y-4">
         <h2 className="text-xl font-bold">공개 설정</h2>
 
@@ -257,11 +399,17 @@ export function ProjectForm({
         </button>
       </section>
 
-      {/* 업로드 진행률 */}
+      {/* 저장 진행률 */}
+
       {loading && (
         <section className="rounded-xl border bg-card p-5 space-y-3">
           <div className="flex justify-between text-sm">
-            <span>시공 사례 저장 중...</span>
+            <span>
+              {isEdit
+                ? "수정 내용을 저장하고 있습니다..."
+                : "시공 사례 저장 중..."}
+            </span>
+
             <span>{progress}%</span>
           </div>
 
@@ -280,7 +428,8 @@ export function ProjectForm({
         </section>
       )}
 
-      {/* 등록 버튼 */}
+      {/* ★ 등록·수정 저장 버튼 */}
+
       <button
         type="submit"
         disabled={disabled}
@@ -302,7 +451,9 @@ export function ProjectForm({
           ? "저장 중..."
           : processing
             ? "사진 압축 중..."
-            : "시공 사례 등록하기"}
+            : isEdit
+              ? "수정 내용 저장하기"
+              : "시공 사례 등록하기"}
       </button>
     </form>
   );

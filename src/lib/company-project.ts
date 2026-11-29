@@ -8,6 +8,7 @@ import {
   MAX_PROJECT_IMAGE_SIZE,
   type CompanyProjectFormData,
   type CompanyProjectWithImages,
+  type EditableProjectImage,
 } from "@/types/company-project.type";
 
 // ==========================================
@@ -350,4 +351,217 @@ export async function updateProjectVisibility(
     .single();
 
   if (error) throw error;
+}
+
+// ==========================================
+// 6. 시공 사례 수정에 필요한 타입
+// ==========================================
+
+interface UpdateProjectParams {
+  projectId: string;
+  companyId: string;
+  companyType: CompanyType;
+  formData: CompanyProjectFormData;
+  images: EditableProjectImage[];
+  coverId: string;
+  expectedUpdatedAt: string;
+  onProgress?: (progress: number) => void;
+}
+
+// ==========================================
+// 7. 시공 사례 한 건 조회
+// ==========================================
+
+export async function fetchCompanyProject(
+  companyId: string,
+  projectId: string,
+): Promise<ManagedProject> {
+  const projects = await fetchCompanyProjects(companyId);
+
+  const project = projects.find((item) => item.id === projectId);
+
+  if (!project) {
+    throw new Error("시공 사례를 찾을 수 없습니다.");
+  }
+
+  return project;
+}
+
+// ==========================================
+// 8. 시공 사례 수정
+// ==========================================
+
+export async function updateCompanyProject({
+  projectId,
+  companyId,
+  companyType,
+  formData,
+  images,
+  coverId,
+  expectedUpdatedAt,
+  onProgress,
+}: UpdateProjectParams) {
+  // 기본 입력값 확인
+  if (
+    !formData.title.trim() ||
+    !formData.location.trim() ||
+    !formData.category.trim() ||
+    !formData.description.trim()
+  ) {
+    throw new Error("필수 입력 항목을 확인해 주세요.");
+  }
+
+  // 사진 수 확인
+  if (images.length === 0) {
+    throw new Error("사진을 한 장 이상 등록해 주세요.");
+  }
+
+  if (images.length > MAX_PROJECT_IMAGES[companyType]) {
+    throw new Error("최대 사진 등록 수를 초과했습니다.");
+  }
+
+  // 대표 사진 확인
+  if (!images.some((image) => image.id === coverId)) {
+    throw new Error("대표 사진을 선택해 주세요.");
+  }
+
+  // 업체 소유권 확인
+  const { data: isOwner, error: ownerError } = await supabase.rpc(
+    "is_company_owner",
+    {
+      p_company_id: companyId,
+    },
+  );
+
+  if (ownerError) throw ownerError;
+
+  if (!isOwner) {
+    throw new Error("업체 관리 권한이 없습니다.");
+  }
+
+  // 업체 이용 자격 확인
+  const { data: isActive, error: activeError } = await supabase.rpc(
+    "is_company_membership_active",
+    {
+      p_company_id: companyId,
+    },
+  );
+
+  if (activeError) throw activeError;
+
+  if (!isActive) {
+    throw new Error("업체 이용 기간을 확인해 주세요.");
+  }
+
+  // 사진 형식 및 용량 사전 검사
+  for (const image of images) {
+    if (image.kind === "new") {
+      if (
+        image.file.type !== "image/webp" ||
+        image.file.size > MAX_PROJECT_IMAGE_SIZE
+      ) {
+        throw new Error("사진 형식 또는 용량을 확인해 주세요.");
+      }
+    }
+  }
+
+  const imagePaths: string[] = [];
+  const uploadedPaths: string[] = [];
+
+  let coverPath = "";
+
+  try {
+    // 기존 사진 유지 및 신규 사진 업로드
+    for (let i = 0; i < images.length; i++) {
+      const image = images[i];
+
+      let storagePath: string;
+
+      if (image.kind === "existing") {
+        // 기존 사진은 다시 업로드하지 않음
+        storagePath = image.storagePath;
+      } else {
+        // 신규 사진 저장 경로 생성
+        storagePath = `${companyId}/${projectId}/${crypto.randomUUID()}.webp`;
+
+        uploadedPaths.push(storagePath);
+
+        const { error: uploadError } = await supabase.storage
+          .from(PROJECT_IMAGE_BUCKET)
+          .upload(storagePath, image.file, {
+            contentType: "image/webp",
+            cacheControl: "60",
+            upsert: false,
+          });
+
+        if (uploadError) throw uploadError;
+      }
+
+      imagePaths.push(storagePath);
+
+      // 대표 사진 경로 확인
+      if (image.id === coverId) {
+        coverPath = storagePath;
+      }
+
+      // 업로드 진행률: 최대 90%
+      onProgress?.(Math.round(((i + 1) / images.length) * 90));
+    }
+
+    // 수정 RPC 실행
+    const { data, error } = await supabase.rpc("update_company_project", {
+      p_project_id: projectId,
+      p_title: formData.title.trim(),
+      p_location: formData.location.trim(),
+      p_category: formData.category,
+      p_description: formData.description.trim(),
+      p_is_public: formData.is_public,
+      p_image_paths: imagePaths,
+      p_cover_path: coverPath,
+      p_expected_updated_at: expectedUpdatedAt,
+    });
+
+    if (error) throw error;
+
+    const removedPaths = (data ?? []) as string[];
+
+    onProgress?.(100);
+
+    // 삭제 대상 경로 반환
+    // 실제 Storage 삭제는 별도 정리 기능에서 처리
+    return {
+      projectId,
+      removedPaths,
+      uploadedPaths,
+    };
+  } catch (error) {
+    // 서버 저장 여부가 불확실할 수 있으므로
+    // 사진을 즉시 삭제하지 않음
+    console.error("시공 사례 수정 오류:", error);
+    console.error("신규 업로드 경로:", uploadedPaths);
+
+    throw error;
+  }
+}
+
+// ==========================================
+// 9. 시공 사례 전체 삭제
+// ==========================================
+
+export async function deleteCompanyProject(projectId: string) {
+  // 삭제 RPC 실행
+  // 업체 소유권은 서버에서 확인
+  const { data, error } = await supabase.rpc("delete_company_project", {
+    p_project_id: projectId,
+  });
+
+  if (error) throw error;
+
+  const removedPaths = (data ?? []) as string[];
+
+  // 실제 Storage 정리는 별도로 처리
+  return {
+    projectId,
+    removedPaths,
+  };
 }

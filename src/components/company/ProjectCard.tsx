@@ -8,6 +8,7 @@ import {
   EyeOff,
   ImageOff,
   LoaderCircle,
+  Pencil,
 } from "lucide-react";
 
 import { toast } from "sonner";
@@ -18,6 +19,7 @@ import {
 } from "@/lib/company-project";
 
 import { ProjectGallery } from "./ProjectGallery";
+import { useNavigate } from "react-router";
 
 interface Props {
   project: ManagedProject;
@@ -25,6 +27,7 @@ interface Props {
 }
 
 export function ProjectCard({ project, onVisibilityChange }: Props) {
+  const navigate = useNavigate();
   const [galleryOpen, setGalleryOpen] = useState(false);
 
   const [loading, setLoading] = useState(false);
@@ -37,6 +40,13 @@ export function ProjectCard({ project, onVisibilityChange }: Props) {
   const coverUrl = coverImage
     ? project.imageUrls[coverImage.storage_path]
     : undefined;
+
+  // 시공 사례 수정 페이지 이동
+  const handleEdit = () => {
+    navigate(
+      `/paper-hanger/company/${project.company_id}/projects/${project.id}/edit`,
+    );
+  };
 
   // 공개·비공개 변경
   const handleVisibility = async () => {
@@ -151,6 +161,18 @@ export function ProjectCard({ project, onVisibilityChange }: Props) {
             <Images size={16} />
             사진 보기
           </button>
+
+          {/* ★ 추가 시작: 시공 사례 수정 버튼 */}
+          <button
+            type="button"
+            disabled={loading}
+            onClick={handleEdit}
+            className="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm hover:bg-muted disabled:opacity-50"
+          >
+            <Pencil size={16} />
+            수정하기
+          </button>
+          {/* ★ 추가 끝 */}
 
           <button
             type="button"

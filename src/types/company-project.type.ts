@@ -80,3 +80,21 @@ export const ALLOWED_PROJECT_IMAGE_TYPES = [
   "image/png",
   "image/webp",
 ];
+
+// ==========================================
+// 시공 사례 수정용 사진 타입
+// ==========================================
+
+export type EditableProjectImage =
+  | {
+      kind: "existing";
+      id: string;
+      storagePath: string;
+      previewUrl: string;
+    }
+  | {
+      kind: "new";
+      id: string;
+      file: File;
+      previewUrl: string;
+    };

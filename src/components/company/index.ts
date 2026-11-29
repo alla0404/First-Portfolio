@@ -21,3 +21,4 @@ export * from "./ProjectImageUpload";
 export * from "./ProjectForm";
 export * from "./ProjectCard";
 export * from "./ProjectGallery";
+export * from "./ProjectImageManager";

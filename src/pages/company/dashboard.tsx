@@ -261,6 +261,23 @@ export default function CompanyDashboard() {
                 시공 사례 등록
               </button>
 
+              {/* ★ 등록한 시공 사례 관리 버튼 */}
+              <button
+                type="button"
+                onClick={() =>
+                  navigate(`/paper-hanger/company/${company.id}/projects`)
+                }
+                className="
+    flex items-center justify-center gap-2
+    rounded-xl border px-5 py-3
+    font-semibold hover:bg-muted
+    cursor-pointer
+  "
+              >
+                <Images size={20} />
+                시공 사례 관리
+              </button>
+
               {!isActive && (
                 <p className="text-sm text-red-500">
                   업체 승인 및 회비 납부 완료 후 이용할 수 있습니다.

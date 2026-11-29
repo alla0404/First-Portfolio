@@ -7,7 +7,12 @@ import {
   MAX_PROJECT_IMAGES,
   MAX_PROJECT_IMAGE_SIZE,
   type CompanyProjectFormData,
+  type CompanyProjectWithImages,
 } from "@/types/company-project.type";
+
+// ==========================================
+// 1. 시공 사례 등록에 필요한 타입
+// ==========================================
 
 interface CreateProjectParams {
   companyId: string;
@@ -18,6 +23,18 @@ interface CreateProjectParams {
   onProgress?: (progress: number) => void;
 }
 
+// ==========================================
+// 2. 시공 사례 조회 결과 타입
+// ==========================================
+
+export interface ManagedProject extends CompanyProjectWithImages {
+  imageUrls: Record<string, string>;
+}
+
+// ==========================================
+// 3. 시공 사례 등록 함수
+// ==========================================
+
 export async function createCompanyProject({
   companyId,
   companyType,
@@ -26,7 +43,7 @@ export async function createCompanyProject({
   coverIndex,
   onProgress,
 }: CreateProjectParams) {
-  // 1. 입력값 검사
+  // 입력값 검사
   if (
     !formData.title.trim() ||
     formData.title.trim().length > 100 ||
@@ -52,13 +69,14 @@ export async function createCompanyProject({
     throw new Error("대표 사진을 선택해 주세요.");
   }
 
+  // 사진 형식 및 용량 확인
   for (const file of files) {
     if (file.type !== "image/webp" || file.size > MAX_PROJECT_IMAGE_SIZE) {
       throw new Error("사진 형식 또는 용량을 확인해 주세요.");
     }
   }
 
-  // 2. 업체 소유권 확인
+  // 업체 소유권 확인
   const { data: isOwner, error: ownerError } = await supabase.rpc(
     "is_company_owner",
     {
@@ -72,7 +90,7 @@ export async function createCompanyProject({
     throw new Error("업체 관리 권한이 없습니다.");
   }
 
-  // 3. 업체 이용 자격 확인
+  // 업체 이용 자격 확인
   const { data: isActive, error: activeError } = await supabase.rpc(
     "is_company_membership_active",
     {
@@ -95,7 +113,7 @@ export async function createCompanyProject({
   let projectCreated = false;
 
   try {
-    // 4. 시공 사례 기본 정보 등록
+    // 시공 사례 기본 정보 등록
     // 사진 저장이 끝날 때까지 비공개 상태 유지
     const { error: projectError } = await supabase
       .from("company_projects")
@@ -113,7 +131,7 @@ export async function createCompanyProject({
 
     projectCreated = true;
 
-    // 5. 사진을 한 장씩 Storage에 저장
+    // 사진을 한 장씩 Storage에 저장
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
 
@@ -131,7 +149,7 @@ export async function createCompanyProject({
 
       if (uploadError) throw uploadError;
 
-      // 6. 사진 정보를 데이터베이스에 저장
+      // 사진 정보를 데이터베이스에 저장
       const { error: imageError } = await supabase
         .from("company_project_images")
         .insert({
@@ -143,11 +161,11 @@ export async function createCompanyProject({
 
       if (imageError) throw imageError;
 
-      // 진행률 전달
+      // 업로드 진행률 전달
       onProgress?.(Math.round(((i + 1) / files.length) * 100));
     }
 
-    // 7. 모든 사진 저장 완료 후 공개 설정 적용
+    // 모든 사진 저장 완료 후 공개 설정 적용
     if (formData.is_public) {
       const { data, error: publishError } = await supabase
         .from("company_projects")
@@ -167,7 +185,7 @@ export async function createCompanyProject({
 
     return projectId;
   } catch (error) {
-    // 8. 등록 실패 시 사진 및 데이터 정리
+    // 등록 실패 시 사진 및 데이터 정리
     if (projectCreated) {
       let cleanupFailed = false;
 
@@ -204,4 +222,132 @@ export async function createCompanyProject({
 
     throw error;
   }
+}
+
+// ==========================================
+// 4. 업체 시공 사례 목록 조회 함수 ★ 추가
+// ==========================================
+
+export async function fetchCompanyProjects(
+  companyId: string,
+): Promise<ManagedProject[]> {
+  // 업체 소유권 확인
+  const { data: isOwner, error: ownerError } = await supabase.rpc(
+    "is_company_owner",
+    {
+      p_company_id: companyId,
+    },
+  );
+
+  if (ownerError) throw ownerError;
+
+  if (!isOwner) {
+    throw new Error("업체 관리 권한이 없습니다.");
+  }
+
+  // 시공 사례와 사진 정보 함께 조회
+  const { data, error } = await supabase
+    .from("company_projects")
+    .select(
+      `
+      *,
+      company_project_images (*)
+    `,
+    )
+    .eq("company_id", companyId)
+    .order("created_at", { ascending: false });
+
+  if (error) throw error;
+
+  const projects = (data ?? []) as CompanyProjectWithImages[];
+
+  // 사진 임시 접근 주소 생성
+  return Promise.all(
+    projects.map(async (project) => {
+      // 사진 표시 순서 정렬
+      const images = [...project.company_project_images].sort(
+        (a, b) => a.sort_order - b.sort_order,
+      );
+
+      const imageUrls: Record<string, string> = {};
+
+      const paths = images.map((image) => image.storage_path);
+
+      // Signed URL 발급 (600초 = 10분)
+      if (paths.length > 0) {
+        const { data: signedUrls, error: urlError } = await supabase.storage
+          .from(PROJECT_IMAGE_BUCKET)
+          .createSignedUrls(paths, 600);
+
+        if (urlError) {
+          console.error("사진 조회 오류:", urlError);
+        }
+
+        for (const item of signedUrls ?? []) {
+          if (item.path && item.signedUrl && !item.error) {
+            imageUrls[item.path] = item.signedUrl;
+          }
+        }
+      }
+
+      return {
+        ...project,
+        company_project_images: images,
+        imageUrls,
+      };
+    }),
+  );
+}
+
+// ==========================================
+// 5. 시공 사례 공개 여부 변경 함수 ★ 추가
+// ==========================================
+
+export async function updateProjectVisibility(
+  projectId: string,
+  companyId: string,
+  isPublic: boolean,
+) {
+  // 업체 소유권 확인
+  const { data: isOwner, error: ownerError } = await supabase.rpc(
+    "is_company_owner",
+    {
+      p_company_id: companyId,
+    },
+  );
+
+  if (ownerError) throw ownerError;
+
+  if (!isOwner) {
+    throw new Error("업체 관리 권한이 없습니다.");
+  }
+
+  // 공개할 때 업체 이용 자격 확인
+  if (isPublic) {
+    const { data: isActive, error: activeError } = await supabase.rpc(
+      "is_company_membership_active",
+      {
+        p_company_id: companyId,
+      },
+    );
+
+    if (activeError) throw activeError;
+
+    if (!isActive) {
+      throw new Error("업체 이용 기간을 확인해 주세요.");
+    }
+  }
+
+  // 공개·비공개 상태 변경
+  const { error } = await supabase
+    .from("company_projects")
+    .update({
+      is_public: isPublic,
+    })
+    .eq("id", projectId)
+    .eq("company_id", companyId)
+    .select("id")
+    .single();
+
+  if (error) throw error;
 }

@@ -19,3 +19,5 @@ export * from "./ProjectImageUpload";
 
 // ★ 시공 사례 입력 폼
 export * from "./ProjectForm";
+export * from "./ProjectCard";
+export * from "./ProjectGallery";

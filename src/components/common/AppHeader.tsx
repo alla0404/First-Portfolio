@@ -151,7 +151,16 @@ function AppHeader() {
             이야기
           </NavLink>
 
+          {/* ★ 전문가 찾기 메뉴 추가 */}
+          <NavLink to="/paper-hanger/companies" className="font-semibold">
+            전문가 찾기
+          </NavLink>
+
           {/* ★ 모바일 나의 업체 관리 메뉴 */}
+          {/* ★ 전문가 찾기 메뉴 추가 */}
+          <NavLink to="/paper-hanger/companies" className="font-semibold">
+            전문가 찾기
+          </NavLink>
           {user && (
             <NavLink
               to="/paper-hanger/company/dashboard"

@@ -13,16 +13,27 @@ export default function paperHanger() {
             도배하는 개발자
           </h1>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          {/* 업체 등록 신청 */}
           <button
             onClick={() => navigate("/paper-hanger/company/register")}
             className="px-6 py-3 rounded-xl bg-primary text-primary-foreground font-semibold hover:opacity-90"
           >
             업체 등록 신청하기
           </button>
+
+          {/* ★ 전문가 찾기 버튼 추가 */}
           <button
-            className="px-6 py-3 rounded-xl bg-primary text-primary-foreground"
+            onClick={() => navigate("/paper-hanger/companies")}
+            className="px-6 py-3 rounded-xl bg-primary text-primary-foreground font-semibold hover:opacity-90"
+          >
+            전문가 찾기
+          </button>
+
+          {/* 프로젝트 보기 */}
+          <button
             onClick={() => navigate("/paper-hanger/projects")}
+            className="px-6 py-3 rounded-xl bg-primary text-primary-foreground"
           >
             프로젝트 보기
           </button>

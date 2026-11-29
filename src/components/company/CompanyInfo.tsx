@@ -34,6 +34,13 @@ export function CompanyInfo({ company }: Props) {
       label: "연락처",
       value: company.phone,
     },
+
+    // ★ 연락처 공개 상태 추가
+    {
+      label: "연락처 공개 여부",
+      value: company.phone_public ? "공개" : "비공개",
+    },
+
     {
       label: "활동 지역",
       value: company.service_area,

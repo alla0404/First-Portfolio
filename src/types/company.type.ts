@@ -12,6 +12,7 @@ export interface Company {
   representative_name: string;
   business_number: string | null;
   phone: string;
+  phone_public: boolean; // ★ 연락처 공개 여부 추가
   service_area: string;
   specialty: string;
   description: string;
@@ -55,3 +56,15 @@ export const COMPANY_MONTHLY_FEE = {
   specialist: 30000,
   general: 100000,
 };
+
+// ★ 8. 고객에게 공개되는 업체 정보
+export interface PublicCompany {
+  id: string;
+  company_name: string;
+  service_area: string;
+  specialty: string;
+  description: string;
+  company_type: CompanyType | null;
+  phone: string | null;
+  created_at: string;
+}

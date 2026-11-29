@@ -21,6 +21,7 @@ import AdminCompanies from "./pages/admin/companies.tsx";
 
 // ★ 업체 전용 관리 페이지 추가
 import CompanyDashboard from "./pages/company/dashboard.tsx";
+import CompanyList from "./pages/company/index.tsx";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
@@ -56,6 +57,8 @@ createRoot(document.getElementById("root")!).render(
               path="paper-hanger/company/dashboard"
               element={<CompanyDashboard />}
             />
+            {/* ★ 전문가 검색 페이지 추가 */}
+            <Route path="paper-hanger/companies" element={<CompanyList />} />
 
             <Route path="/admin/companies" element={<AdminCompanies />} />
           </Route>

@@ -9,6 +9,7 @@ import {
   MembershipCard,
   PaymentHistory,
   CompanyInfo,
+  PhonePublicSetting, // ★ 추가
 } from "@/components/company";
 
 import type { Company, CompanyPayment } from "@/types/company.type";
@@ -23,10 +24,25 @@ export default function CompanyDashboard() {
   const navigate = useNavigate();
 
   const [memberships, setMemberships] = useState<CompanyDashboardData[]>([]);
-
   const [loading, setLoading] = useState(true);
-
   const [loadFailed, setLoadFailed] = useState(false);
+
+  // ★ 연락처 공개 상태 변경
+  const handlePhonePublicChange = (companyId: string, value: boolean) => {
+    setMemberships((prev) =>
+      prev.map((item) =>
+        item.company.id === companyId
+          ? {
+              ...item,
+              company: {
+                ...item.company,
+                phone_public: value,
+              },
+            }
+          : item,
+      ),
+    );
+  };
 
   // 나의 업체 정보 불러오기
   const fetchDashboard = async () => {
@@ -66,7 +82,6 @@ export default function CompanyDashboard() {
       const results = await Promise.all(
         companies.map(async (company: Company) => {
           const [paymentResult, membershipResult] = await Promise.all([
-            // 해당 업체의 회비 납부 내역
             supabase
               .from("company_payments")
               .select(
@@ -75,7 +90,6 @@ export default function CompanyDashboard() {
               .eq("company_id", company.id)
               .order("paid_at", { ascending: false }),
 
-            // 데이터베이스에서 이용 자격 확인
             supabase.rpc("is_company_membership_active", {
               p_company_id: company.id,
             }),
@@ -207,6 +221,13 @@ export default function CompanyDashboard() {
 
             {/* 업체 정보 */}
             <CompanyInfo company={company} />
+
+            {/* ★ 연락처 공개 설정 추가 */}
+            <PhonePublicSetting
+              companyId={company.id}
+              phonePublic={company.phone_public}
+              onChange={(value) => handlePhonePublicChange(company.id, value)}
+            />
 
             {/* 회비 납부 내역 */}
             <PaymentHistory payments={payments} />

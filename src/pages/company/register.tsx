@@ -40,6 +40,9 @@ export default function CompanyRegister() {
   const [agree, setAgree] = useState(false);
   const [loading, setLoading] = useState(false);
 
+  // ★ 연락처 공개 동의 상태 추가
+  const [phonePublic, setPhonePublic] = useState(false);
+
   // 5. 선택한 업체 유형에 따른 월 회비
   const monthlyFee = MEMBERSHIP_FEE[companyType];
 
@@ -87,6 +90,9 @@ export default function CompanyRegister() {
         String(formData.get("business_number") || "").trim() || null,
 
       phone: String(formData.get("phone") || "").trim(),
+
+      // ★ 연락처 공개 여부를 Supabase에 저장
+      phone_public: phonePublic,
 
       service_area: String(formData.get("service_area") || "").trim(),
 
@@ -364,6 +370,36 @@ export default function CompanyRegister() {
               required
             />
           </div>
+        </div>
+
+        {/* ★ 연락처 공개 동의 */}
+        <div className="rounded-2xl border bg-card p-5 space-y-3">
+          <h2 className="text-lg font-semibold">연락처 공개 설정</h2>
+
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            연락처 공개에 동의하면 업체 승인 및 회비 납부 후 전문가 찾기
+            페이지에 전화번호가 공개됩니다. 로그인하지 않은 고객도 확인할 수
+            있습니다.
+          </p>
+
+          <label className="flex items-center gap-3 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={phonePublic}
+              onChange={(e) => setPhonePublic(e.target.checked)}
+              className="size-5 accent-green-600"
+            />
+
+            <span className="text-sm font-medium">
+              업체 연락처 공개에 동의합니다. (선택)
+            </span>
+          </label>
+
+          <p className="text-xs text-muted-foreground">
+            공개에 동의하지 않아도 업체 등록이 가능하며, 나의 업체 관리
+            페이지에서 언제든 변경할 수 있습니다. 업체 소개에는 공개를 원하지
+            않는 개인정보를 입력하지 마세요.
+          </p>
         </div>
 
         {/* 월 회비 안내 */}

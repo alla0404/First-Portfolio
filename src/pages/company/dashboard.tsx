@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
-import { Building2, RefreshCw } from "lucide-react";
+import { Building2, RefreshCw, Images, Plus } from "lucide-react";
 import { toast } from "sonner";
 
 import { supabase } from "@/lib/supabase";
@@ -221,6 +221,52 @@ export default function CompanyDashboard() {
 
             {/* 업체 정보 */}
             <CompanyInfo company={company} />
+
+            {/* ★ 시공 포트폴리오 관리 */}
+            <section className="rounded-2xl border bg-card p-6 space-y-4">
+              <div className="flex items-center gap-3">
+                <Images size={24} className="text-primary" />
+
+                <h2 className="text-xl font-bold">시공 포트폴리오 관리</h2>
+              </div>
+
+              <p className="text-sm leading-6 text-muted-foreground">
+                직접 시공한 작업 사례와 사진을 등록하고 고객에게 당신의 기술과
+                경험을 알려주세요.
+              </p>
+
+              <div className="rounded-xl bg-muted p-4 text-sm">
+                {company.company_type === "general"
+                  ? "종합 인테리어 업체 · 사례당 사진 최대 50장"
+                  : "전문 시공업체 · 사례당 사진 최대 20장"}
+              </div>
+
+              <button
+                type="button"
+                disabled={!isActive || !company.company_type}
+                onClick={() =>
+                  navigate(
+                    `/paper-hanger/company/${company.id}/projects/create`,
+                  )
+                }
+                className="
+      flex items-center justify-center gap-2
+      rounded-xl bg-primary px-5 py-3
+      font-semibold text-primary-foreground
+      cursor-pointer disabled:opacity-50
+      disabled:cursor-not-allowed
+    "
+              >
+                <Plus size={20} />
+                시공 사례 등록
+              </button>
+
+              {!isActive && (
+                <p className="text-sm text-red-500">
+                  업체 승인 및 회비 납부 완료 후 이용할 수 있습니다.
+                </p>
+              )}
+            </section>
 
             {/* ★ 연락처 공개 설정 추가 */}
             <PhonePublicSetting

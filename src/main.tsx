@@ -23,6 +23,7 @@ import AdminCompanies from "./pages/admin/companies.tsx";
 import CompanyDashboard from "./pages/company/dashboard.tsx";
 import CompanyList from "./pages/company/index.tsx";
 import CompanyDetail from "./pages/company/detail.tsx";
+import CreateCompanyProject from "./components/company/projects/create.tsx";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
@@ -57,6 +58,11 @@ createRoot(document.getElementById("root")!).render(
             <Route
               path="paper-hanger/company/dashboard"
               element={<CompanyDashboard />}
+            />
+            {/* ★ 시공 사례 등록 페이지 */}
+            <Route
+              path="paper-hanger/company/:companyId/projects/create"
+              element={<CreateCompanyProject />}
             />
             {/* ★ 전문가 검색 페이지 추가 */}
             <Route path="paper-hanger/companies" element={<CompanyList />} />

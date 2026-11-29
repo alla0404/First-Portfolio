@@ -535,10 +535,20 @@ export async function updateCompanyProject({
       uploadedPaths,
     };
   } catch (error) {
-    // 서버 저장 여부가 불확실할 수 있으므로
-    // 사진을 즉시 삭제하지 않음
     console.error("시공 사례 수정 오류:", error);
     console.error("신규 업로드 경로:", uploadedPaths);
+
+    // ★ 추가 시작 ==========================
+
+    if (uploadedPaths.length > 0) {
+      try {
+        await recoverUnusedProjectImages(projectId, uploadedPaths);
+      } catch (recoveryError) {
+        console.error("신규 사진 복구 및 정리 실패:", recoveryError);
+      }
+    }
+
+    // ★ 추가 끝 ============================
 
     throw error;
   }
@@ -548,20 +558,118 @@ export async function updateCompanyProject({
 // 9. 시공 사례 전체 삭제
 // ==========================================
 
+// ==========================================
+// 시공 사례 및 Storage 사진 전체 삭제
+// ==========================================
+
 export async function deleteCompanyProject(projectId: string) {
-  // 삭제 RPC 실행
-  // 업체 소유권은 서버에서 확인
-  const { data, error } = await supabase.rpc("delete_company_project", {
+  // 1. 삭제 준비 및 실제 저장소 사진 경로 조회
+  const { data, error: prepareError } = await supabase.rpc(
+    "prepare_company_project_delete",
+    {
+      p_project_id: projectId,
+    },
+  );
+
+  if (prepareError) throw prepareError;
+
+  const paths = (data ?? []) as string[];
+
+  // 2. Storage 사진 삭제
+  if (paths.length > 0) {
+    const { error: storageError } = await supabase.storage
+      .from(PROJECT_IMAGE_BUCKET)
+      .remove(paths);
+
+    if (storageError) {
+      console.error("저장소 사진 삭제 오류:", storageError);
+
+      throw new Error("사진 삭제에 실패했습니다. 다시 삭제를 시도해 주세요.");
+    }
+  }
+
+  // 3. 시공 사례 최종 삭제
+  const { error: deleteError } = await supabase.rpc("delete_company_project", {
     p_project_id: projectId,
+  });
+
+  if (deleteError) throw deleteError;
+
+  // 4. 삭제 결과 반환
+  return {
+    projectId,
+    removedPaths: paths,
+  };
+}
+
+// ==========================================
+// 10. 개별 사진 Storage 정리 함수
+// ==========================================
+
+export async function cleanupRetiredProjectImages(projectId: string) {
+  const { data, error: fetchError } = await supabase.rpc(
+    "get_retired_project_images",
+    {
+      p_project_id: projectId,
+    },
+  );
+
+  if (fetchError) throw fetchError;
+
+  const paths = (data ?? []) as string[];
+
+  if (paths.length === 0) {
+    return {
+      removedCount: 0,
+      removedPaths: [],
+    };
+  }
+
+  const { error: storageError } = await supabase.storage
+    .from(PROJECT_IMAGE_BUCKET)
+    .remove(paths);
+
+  if (storageError) throw storageError;
+
+  const { data: remaining, error: verifyError } = await supabase.rpc(
+    "get_retired_project_images",
+    {
+      p_project_id: projectId,
+    },
+  );
+
+  if (verifyError) throw verifyError;
+
+  if ((remaining ?? []).length > 0) {
+    throw new Error("정리되지 않은 사진이 남아 있습니다.");
+  }
+
+  return {
+    removedCount: paths.length,
+    removedPaths: paths,
+  };
+}
+
+// ==========================================
+// 11. 수정 실패 후 남은 신규 사진 정리
+// ==========================================
+
+export async function recoverUnusedProjectImages(
+  projectId: string,
+  uploadedPaths: string[],
+) {
+  if (uploadedPaths.length === 0) {
+    return;
+  }
+
+  // 사용하지 않는 사진만 정리 대상으로 등록
+  const { error } = await supabase.rpc("retire_unused_project_images", {
+    p_project_id: projectId,
+    p_storage_paths: uploadedPaths,
   });
 
   if (error) throw error;
 
-  const removedPaths = (data ?? []) as string[];
-
-  // 실제 Storage 정리는 별도로 처리
-  return {
-    projectId,
-    removedPaths,
-  };
+  // 실제 Storage 사진 정리
+  return await cleanupRetiredProjectImages(projectId);
 }

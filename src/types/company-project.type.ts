@@ -9,6 +9,8 @@ export interface CompanyProject {
   category: string;
   description: string;
   is_public: boolean;
+  // ★ 추가: 시공 사례 삭제 대기 상태
+  deletion_pending: boolean;
   created_at: string;
   updated_at: string;
 }

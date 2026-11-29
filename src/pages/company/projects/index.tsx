@@ -10,6 +10,7 @@ import {
   EyeOff,
   RefreshCw,
   LoaderCircle,
+  Trash2, // ★ 추가
 } from "lucide-react";
 
 import { supabase } from "@/lib/supabase";
@@ -21,7 +22,7 @@ import {
 
 import { ProjectCard } from "@/components/company";
 
-type Filter = "all" | "public" | "private";
+type Filter = "all" | "public" | "private" | "pending";
 
 export default function CompanyProjects() {
   const navigate = useNavigate();
@@ -142,23 +143,59 @@ export default function CompanyProjects() {
     );
   };
 
-  // 공개·비공개 개수 계산
-  const publicCount = projects.filter((project) => project.is_public).length;
+  // ==========================================
+  // 시공 사례 삭제 후 목록 갱신
+  // ==========================================
 
-  const privateCount = projects.length - publicCount;
+  const handleDelete = (projectId: string) => {
+    setProjects((prev) => prev.filter((project) => project.id !== projectId));
+  };
 
+  // 서버 데이터 다시 조회
+
+  const handleRefresh = () => {
+    setRetry((prev) => prev + 1);
+  };
+
+  // ==========================================
+  // 공개·비공개·삭제 대기 개수
+  // ==========================================
+
+  const publicCount = projects.filter(
+    (project) => project.is_public && !project.deletion_pending,
+  ).length;
+
+  const privateCount = projects.filter(
+    (project) => !project.is_public && !project.deletion_pending,
+  ).length;
+
+  const pendingCount = projects.filter(
+    (project) => project.deletion_pending,
+  ).length;
+
+  // ==========================================
   // 필터링
+  // ==========================================
+
   const filteredProjects = projects.filter((project) => {
+    if (filter === "pending") {
+      return project.deletion_pending;
+    }
+
     if (filter === "public") {
-      return project.is_public;
+      return project.is_public && !project.deletion_pending;
     }
 
     if (filter === "private") {
-      return !project.is_public;
+      return !project.is_public && !project.deletion_pending;
     }
 
     return true;
   });
+
+  // ==========================================
+  // 통계 카드
+  // ==========================================
 
   const stats = [
     {
@@ -178,6 +215,12 @@ export default function CompanyProjects() {
       count: privateCount,
       icon: EyeOff,
       value: "private",
+    },
+    {
+      label: "삭제 대기",
+      count: pendingCount,
+      icon: Trash2,
+      value: "pending",
     },
   ] as const;
 
@@ -228,7 +271,7 @@ export default function CompanyProjects() {
 
       {/* 통계 및 필터 */}
       {!loading && !errorMessage && (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           {stats.map((item) => {
             const Icon = item.icon;
 
@@ -296,7 +339,10 @@ export default function CompanyProjects() {
             <ProjectCard
               key={project.id}
               project={project}
+              isActive={isActive}
               onVisibilityChange={handleVisibilityChange}
+              onDelete={handleDelete}
+              onRefresh={handleRefresh}
             />
           ))}
         </div>

@@ -1,5 +1,3 @@
-import type { CompanyType } from "./company.type";
-
 // 시공 사례 데이터 타입
 export interface CompanyProject {
   id: string;

@@ -28,7 +28,7 @@ import { ProjectGallery } from "./ProjectGallery";
 import { useNavigate } from "react-router";
 
 // ★ 삭제 기능 테스트 완료 후 true로 변경
-const ENABLE_PROJECT_DELETE = false;
+const ENABLE_PROJECT_DELETE = true;
 
 interface Props {
   project: ManagedProject;

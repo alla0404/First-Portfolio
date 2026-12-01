@@ -7,6 +7,8 @@ import { supabase } from "@/lib/supabase";
 import { CompanyProfile } from "@/components/company";
 import type { PublicCompany } from "@/types/company.type";
 
+import { PublicProjectCards } from "./projects/public-detail";
+
 export default function CompanyDetail() {
   const navigate = useNavigate();
 
@@ -111,7 +113,7 @@ export default function CompanyDetail() {
 
   // 7. 업체 상세 페이지
   return (
-    <main className="mx-auto max-w-5xl px-4 py-8 space-y-6">
+    <main className="mx-auto max-w-7xl px-4 py-8 space-y-6">
       {/* 전문가 목록으로 돌아가기 */}
       <button
         type="button"
@@ -138,17 +140,10 @@ export default function CompanyDetail() {
       <section className="rounded-2xl border bg-card p-6 space-y-5">
         <div className="flex items-center gap-2">
           <Images className="text-primary" />
-
           <h2 className="text-xl font-bold">시공 포트폴리오</h2>
         </div>
 
-        <div className="rounded-xl border border-dashed py-16 flex flex-col items-center gap-3">
-          <Images size={48} className="text-muted-foreground" />
-
-          <p className="text-muted-foreground">
-            시공 포트폴리오 서비스 준비 중입니다.
-          </p>
-        </div>
+        {id && <PublicProjectCards key={id} companyId={id} />}
       </section>
 
       {/* 고객 후기 */}

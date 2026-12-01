@@ -236,9 +236,7 @@ export default function CompanyDashboard() {
               </p>
 
               <div className="rounded-xl bg-muted p-4 text-sm">
-                {company.company_type === "general"
-                  ? "종합 인테리어 업체 · 사례당 사진 최대 50장"
-                  : "전문 시공업체 · 사례당 사진 최대 20장"}
+                사례당 사진 장수 제한 없음
               </div>
 
               <button

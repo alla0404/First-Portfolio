@@ -144,7 +144,6 @@ export default function CreateCompanyProject() {
     try {
       await createCompanyProject({
         companyId: company.id,
-        companyType: company.company_type,
         formData,
         files,
         coverIndex,

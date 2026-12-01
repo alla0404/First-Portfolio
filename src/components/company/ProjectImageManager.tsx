@@ -17,10 +17,8 @@ import { Button } from "@/components/ui";
 
 import { compressProjectImage } from "@/lib/image-compress";
 
-import type { CompanyType } from "@/types/company.type";
 
 import {
-  MAX_PROJECT_IMAGES,
   MAX_PROJECT_IMAGE_SIZE,
   ALLOWED_PROJECT_IMAGE_TYPES,
   type EditableProjectImage,
@@ -31,7 +29,6 @@ import {
 // ==========================================
 
 interface Props {
-  companyType: CompanyType;
   images: EditableProjectImage[];
   coverId: string;
   onChange: (images: EditableProjectImage[]) => void;
@@ -45,7 +42,6 @@ interface Props {
 // ==========================================
 
 export function ProjectImageManager({
-  companyType,
   images,
   coverId,
   onChange,
@@ -59,10 +55,6 @@ export function ProjectImageManager({
 
   const [processing, setProcessing] = useState(false);
 
-  const maxImages = MAX_PROJECT_IMAGES[companyType];
-
-  const remaining = Math.max(0, maxImages - images.length);
-
   const isDisabled = disabled || processing;
 
   const existingCount = images.filter(
@@ -70,8 +62,6 @@ export function ProjectImageManager({
   ).length;
 
   const newCount = images.filter((image) => image.kind === "new").length;
-
-  const usagePercent = Math.min(100, (images.length / maxImages) * 100);
 
   // ==========================================
   // 3. 새로운 사진 추가
@@ -84,16 +74,6 @@ export function ProjectImageManager({
     event.target.value = "";
 
     if (disabled || processingRef.current || selectedFiles.length === 0) {
-      return;
-    }
-
-    if (remaining === 0) {
-      toast.warning(`사진은 최대 ${maxImages}장까지 등록할 수 있습니다.`);
-      return;
-    }
-
-    if (selectedFiles.length > remaining) {
-      toast.warning(`사진은 ${remaining}장까지 추가할 수 있습니다.`);
       return;
     }
 
@@ -253,24 +233,13 @@ export function ProjectImageManager({
         </div>
 
         <span className="font-semibold text-primary">
-          {images.length} / {maxImages}장
+          {images.length}장
         </span>
-      </div>
-
-      {/* 사진 등록 수 진행 표시 */}
-
-      <div className="h-2 overflow-hidden rounded-full bg-muted">
-        <div
-          className="h-full rounded-full bg-primary transition-all"
-          style={{
-            width: `${usagePercent}%`,
-          }}
-        />
       </div>
 
       {/* 기존 사진 및 신규 사진 통계 */}
 
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 gap-3">
         <div className="rounded-xl border p-3 text-center">
           <p className="text-xs text-muted-foreground">기존 사진</p>
 
@@ -283,11 +252,6 @@ export function ProjectImageManager({
           <p className="mt-1 text-xl font-bold text-primary">{newCount}</p>
         </div>
 
-        <div className="rounded-xl border p-3 text-center">
-          <p className="text-xs text-muted-foreground">추가 가능</p>
-
-          <p className="mt-1 text-xl font-bold">{remaining}</p>
-        </div>
       </div>
 
       {/* 사진 목록 */}
@@ -414,7 +378,7 @@ export function ProjectImageManager({
         accept={ALLOWED_PROJECT_IMAGE_TYPES.join(",")}
         multiple
         className="hidden"
-        disabled={isDisabled || remaining === 0}
+        disabled={isDisabled}
         onChange={handleFiles}
       />
 
@@ -422,7 +386,7 @@ export function ProjectImageManager({
 
       <button
         type="button"
-        disabled={isDisabled || remaining === 0}
+        disabled={isDisabled}
         onClick={() => inputRef.current?.click()}
         className="
           flex w-full flex-col items-center justify-center
@@ -441,13 +405,7 @@ export function ProjectImageManager({
         <span className="font-semibold">
           {processing
             ? "사진을 압축하고 있습니다..."
-            : remaining === 0
-              ? "최대 사진 등록 수에 도달했습니다."
-              : "새로운 사진 추가하기"}
-        </span>
-
-        <span className="text-sm text-muted-foreground">
-          최대 {remaining}장 추가 가능
+            : "새로운 사진 추가하기"}
         </span>
 
         <span className="text-xs text-muted-foreground">

@@ -26,6 +26,7 @@ import CompanyDetail from "./pages/company/detail.tsx";
 import CreateCompanyProject from "./pages/company/projects/create.tsx";
 import CompanyProjects from "./pages/company/projects/index.tsx";
 import EditCompanyProject from "./pages/company/projects/edit.tsx";
+import PublicProjectDetail from "./pages/company/projects/public-detail.tsx";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
@@ -85,6 +86,10 @@ createRoot(document.getElementById("root")!).render(
             <Route
               path="paper-hanger/companies/:id"
               element={<CompanyDetail />}
+            />
+            <Route
+              path="paper-hanger/companies/:id/projects/:projectId"
+              element={<PublicProjectDetail />}
             />
           </Route>
         </Routes>

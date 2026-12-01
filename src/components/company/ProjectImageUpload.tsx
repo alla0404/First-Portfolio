@@ -7,7 +7,6 @@ import { toast } from "sonner";
 import type { CompanyType } from "@/types/company.type";
 
 import {
-  MAX_PROJECT_IMAGES,
   MAX_PROJECT_IMAGE_SIZE,
   ALLOWED_PROJECT_IMAGE_TYPES,
 } from "@/types/company-project.type";
@@ -46,7 +45,6 @@ export function ProjectImageUpload({
   const [progress, setProgress] = useState(0);
 
   // ★ 업체 유형별 최대 사진 수
-  const maxImages = MAX_PROJECT_IMAGES[companyType];
 
   const isDisabled = disabled || compressing;
 
@@ -74,13 +72,6 @@ export function ProjectImageUpload({
       return;
     }
 
-    const remaining = maxImages - files.length;
-
-    if (remaining <= 0) {
-      toast.warning(`사진은 최대 ${maxImages}장까지 등록할 수 있습니다.`);
-      return;
-    }
-
     const validFiles: File[] = [];
 
     // 파일 형식 및 용량 검사
@@ -98,11 +89,7 @@ export function ProjectImageUpload({
       validFiles.push(file);
     }
 
-    if (validFiles.length > remaining) {
-      toast.warning(`최대 ${maxImages}장까지 등록할 수 있습니다.`);
-    }
-
-    const targetFiles = validFiles.slice(0, remaining);
+    const targetFiles = validFiles;
 
     if (targetFiles.length === 0) return;
 
@@ -186,7 +173,7 @@ export function ProjectImageUpload({
         </div>
 
         <span className="text-sm font-semibold text-muted-foreground">
-          {files.length} / {maxImages}장
+          {files.length}장
         </span>
       </div>
 
@@ -204,15 +191,6 @@ export function ProjectImageUpload({
           </span>
         </div>
 
-        {/* 등록 수 진행 표시 */}
-        <div className="h-2 overflow-hidden rounded-full bg-muted">
-          <div
-            className="h-full rounded-full bg-primary transition-all"
-            style={{
-              width: `${Math.min(100, (files.length / maxImages) * 100)}%`,
-            }}
-          />
-        </div>
       </div>
 
       {/* 이미지 압축 진행 상태 */}
@@ -317,7 +295,6 @@ export function ProjectImageUpload({
         ))}
 
         {/* 사진 추가 버튼 */}
-        {files.length < maxImages && (
           <button
             type="button"
             disabled={isDisabled}
@@ -341,13 +318,10 @@ export function ProjectImageUpload({
               {compressing ? "압축 중..." : "사진 추가"}
             </span>
           </button>
-        )}
       </div>
 
       {/* 사진 등록 안내 */}
       <div className="rounded-xl bg-muted p-4 text-sm text-muted-foreground space-y-2">
-        <p>• 사진은 최대 {maxImages}장까지 등록 가능합니다.</p>
-
         <p>• 원본 사진은 한 장당 10MB 이하입니다.</p>
 
         <p>• JPG, PNG, WEBP 형식을 지원합니다.</p>

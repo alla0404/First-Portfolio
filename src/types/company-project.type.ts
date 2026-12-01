@@ -58,12 +58,6 @@ export const PROJECT_CATEGORIES = [
 // 사진 저장소 이름
 export const PROJECT_IMAGE_BUCKET = "company-projects";
 
-// ★ 업체 유형별 최대 사진 등록 수
-export const MAX_PROJECT_IMAGES: Record<CompanyType, number> = {
-  specialist: 20,
-  general: 50,
-};
-
 // 원본 사진 최대 용량 (10MB)
 export const MAX_PROJECT_IMAGE_SIZE = 10 * 1024 * 1024;
 

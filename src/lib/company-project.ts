@@ -1,10 +1,7 @@
 import { supabase } from "@/lib/supabase";
 
-import type { CompanyType } from "@/types/company.type";
-
 import {
   PROJECT_IMAGE_BUCKET,
-  MAX_PROJECT_IMAGES,
   MAX_PROJECT_IMAGE_SIZE,
   type CompanyProjectFormData,
   type CompanyProjectWithImages,
@@ -17,7 +14,6 @@ import {
 
 interface CreateProjectParams {
   companyId: string;
-  companyType: CompanyType;
   formData: CompanyProjectFormData;
   files: File[];
   coverIndex: number;
@@ -38,7 +34,6 @@ export interface ManagedProject extends CompanyProjectWithImages {
 
 export async function createCompanyProject({
   companyId,
-  companyType,
   formData,
   files,
   coverIndex,
@@ -56,10 +51,6 @@ export async function createCompanyProject({
 
   if (files.length === 0) {
     throw new Error("사진을 한 장 이상 등록해 주세요.");
-  }
-
-  if (files.length > MAX_PROJECT_IMAGES[companyType]) {
-    throw new Error("최대 사진 등록 수를 초과했습니다.");
   }
 
   if (
@@ -186,42 +177,22 @@ export async function createCompanyProject({
 
     return projectId;
   } catch (error) {
-    // 등록 실패 시 사진 및 데이터 정리
-    if (projectCreated) {
-      let cleanupFailed = false;
+    console.error("시공 사례 등록 오류:", error);
+    console.error("업로드 시도 경로:", uploadedPaths);
 
-      if (uploadedPaths.length > 0) {
-        const { error: storageError } = await supabase.storage
-          .from(PROJECT_IMAGE_BUCKET)
-          .remove(uploadedPaths);
-
-        if (storageError) {
-          cleanupFailed = true;
-          console.error("사진 정리 실패:", storageError);
-        }
-      }
-
-      // 사진 삭제 성공 후 시공 사례 삭제
-      if (!cleanupFailed) {
-        const { error: deleteError } = await supabase
-          .from("company_projects")
-          .delete()
-          .eq("id", projectId);
-
-        if (deleteError) {
-          cleanupFailed = true;
-          console.error("시공 사례 정리 실패:", deleteError);
-        }
-      }
-
-      if (cleanupFailed) {
-        throw new Error(
-          "등록에 실패했으며 일부 자료가 남아 있을 수 있습니다. 관리자에게 문의해 주세요.",
-        );
+    // ★ 등록되지 않은 사진만 안전하게 정리
+    if (projectCreated && uploadedPaths.length > 0) {
+      try {
+        await recoverUnusedProjectImages(projectId, uploadedPaths);
+      } catch (recoveryError) {
+        console.error("등록 실패 사진 정리 오류:", recoveryError);
       }
     }
 
-    throw error;
+    // ★ 등록 상태가 불확실하므로 기존 데이터 보존
+    throw new Error(
+      "등록 중 오류가 발생했습니다. 시공 사례 관리 화면에서 등록 상태를 확인해 주세요.",
+    );
   }
 }
 
@@ -360,7 +331,6 @@ export async function updateProjectVisibility(
 interface UpdateProjectParams {
   projectId: string;
   companyId: string;
-  companyType: CompanyType;
   formData: CompanyProjectFormData;
   images: EditableProjectImage[];
   coverId: string;
@@ -394,7 +364,6 @@ export async function fetchCompanyProject(
 export async function updateCompanyProject({
   projectId,
   companyId,
-  companyType,
   formData,
   images,
   coverId,
@@ -414,10 +383,6 @@ export async function updateCompanyProject({
   // 사진 수 확인
   if (images.length === 0) {
     throw new Error("사진을 한 장 이상 등록해 주세요.");
-  }
-
-  if (images.length > MAX_PROJECT_IMAGES[companyType]) {
-    throw new Error("최대 사진 등록 수를 초과했습니다.");
   }
 
   // 대표 사진 확인
@@ -525,14 +490,25 @@ export async function updateCompanyProject({
 
     const removedPaths = (data ?? []) as string[];
 
+    // ★ 사진 정리 실패 여부
+    let cleanupPending = false;
+
+    // ★ 삭제된 사진을 실제 Storage에서 정리
+    try {
+      await cleanupRetiredProjectImages(projectId);
+    } catch (cleanupError) {
+      cleanupPending = true;
+
+      console.error("수정 저장 완료, 사진 정리 대기:", cleanupError);
+    }
+
     onProgress?.(100);
 
-    // 삭제 대상 경로 반환
-    // 실제 Storage 삭제는 별도 정리 기능에서 처리
     return {
       projectId,
       removedPaths,
       uploadedPaths,
+      cleanupPending,
     };
   } catch (error) {
     console.error("시공 사례 수정 오류:", error);

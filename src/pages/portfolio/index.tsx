@@ -44,8 +44,10 @@ export default function Portfolio() {
 
   return (
     <>
-      <div className="mx-auto px-8 py-10">
-        <h1 className="text-5xl font-bold mb-3">도배하는 개발자</h1>
+      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-8 md:py-10">
+        <h1 className="mb-3 break-keep text-3xl font-bold sm:text-4xl lg:text-5xl">
+          도배하는 개발자
+        </h1>
 
         <p className="text-muted-foreground mb-10">
           React, TypeScript, Supabase 기반 웹서비스 개발

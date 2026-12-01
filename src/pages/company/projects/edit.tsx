@@ -23,6 +23,8 @@ import type {
   EditableProjectImage,
 } from "@/types/company-project.type";
 
+const ENABLE_PROJECT_IMAGE_EDIT = true;
+
 export default function EditCompanyProject() {
   const navigate = useNavigate();
 
@@ -120,6 +122,16 @@ export default function EditCompanyProject() {
         // 수정할 시공 사례 조회
         const projectData = await fetchCompanyProject(companyId, projectId);
 
+        // ★ 삭제 대기 중인 시공 사례 수정 차단
+        if (projectData.deletion_pending) {
+          throw new Error("삭제 대기 중인 시공 사례는 수정할 수 없습니다.");
+        }
+
+        if (!cancelled) {
+          setCompany(data as Company);
+          setProject(projectData);
+        }
+
         if (!cancelled) {
           setCompany(data as Company);
           setProject(projectData);
@@ -172,7 +184,8 @@ export default function EditCompanyProject() {
         ),
     );
 
-    if (hasNewImages || hasRemovedImages) {
+    // ★ 변경
+    if (!ENABLE_PROJECT_IMAGE_EDIT && (hasNewImages || hasRemovedImages)) {
       toast.warning("사진 추가 및 삭제 저장 기능은 준비 중입니다.");
 
       return;
@@ -187,7 +200,6 @@ export default function EditCompanyProject() {
       const result = await updateCompanyProject({
         projectId: project.id,
         companyId: company.id,
-        companyType: company.company_type,
         formData,
         images,
         coverId,
@@ -195,12 +207,14 @@ export default function EditCompanyProject() {
         onProgress: setProgress,
       });
 
-      // Storage 정리 대상 확인
-      if (result.removedPaths.length > 0) {
-        console.warn("정리가 필요한 사진:", result.removedPaths);
+      // ★ 사진 정리 결과에 따른 안내
+      if (result.cleanupPending) {
+        toast.warning(
+          "수정은 완료되었습니다. 관리 화면에서 사진 정리를 다시 시도해 주세요.",
+        );
+      } else {
+        toast.success("시공 사례가 수정되었습니다.");
       }
-
-      toast.success("시공 사례가 수정되었습니다.");
 
       navigate(managementPath, {
         replace: true,
@@ -342,10 +356,14 @@ export default function EditCompanyProject() {
 
       {/* 사진 저장 제한 안내 */}
 
-      <section className="rounded-xl border p-4 text-sm text-muted-foreground">
-        현재 시공 정보, 대표 사진 및 사진 순서를 수정할 수 있습니다. 사진
-        추가·삭제 저장은 준비 중입니다.
-      </section>
+      {/* ★ 변경 시작 */}
+      {!ENABLE_PROJECT_IMAGE_EDIT && (
+        <section className="rounded-xl border p-4 text-sm text-muted-foreground">
+          현재 시공 정보, 대표 사진 및 사진 순서를 수정할 수 있습니다. 사진
+          추가·삭제 저장은 준비 중입니다.
+        </section>
+      )}
+      {/* ★ 변경 끝 */}
 
       {/* ★ 수정용 공용 폼 */}
 

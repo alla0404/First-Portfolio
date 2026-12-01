@@ -4,12 +4,16 @@ import useAuthListener from "@/hooks/use-auth";
 
 export default function Rootlayout() {
   useAuthListener();
+
   return (
     <div className="page">
       <AppHeader />
-      <div className="w-full pt-28 md:pt-20">
+
+      {/* ★ 상단 여백 수정 */}
+      <div className="w-full pt-20">
         <Outlet />
       </div>
+
       <AppFooter />
     </div>
   );

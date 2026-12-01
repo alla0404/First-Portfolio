@@ -1,0 +1,277 @@
+import { useEffect, useState } from "react";
+import { Link, useParams } from "react-router";
+
+import { CompanyContact } from "@/components/company";
+import { supabase } from "@/lib/supabase";
+import { PROJECT_IMAGE_BUCKET } from "@/types/company-project.type";
+
+interface PageItem {
+  id: string;
+  title?: string;
+  storage_path: string | null;
+  url?: string;
+}
+
+interface ProjectPage {
+  project: {
+    title: string;
+    description: string | null;
+    location: string;
+    category: string;
+  } | null;
+  phone: string | null;
+  items: PageItem[];
+  has_more: boolean;
+}
+
+function useProjectPage(companyId: string, projectId?: string) {
+  const [page, setPage] = useState<ProjectPage | null>(null);
+  const [request, setRequest] = useState({ offset: 0 });
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      setLoading(true);
+      setFailed(false);
+
+      try {
+        const { data, error } = await supabase.rpc("get_public_project_page", {
+          p_company_id: companyId,
+          p_project_id: projectId ?? null,
+          p_offset: request.offset,
+        });
+
+        if (error) throw error;
+
+        const next = data as ProjectPage | null;
+
+        if (!next) {
+          if (!cancelled) setPage(null);
+          return;
+        }
+
+        const paths = next.items.flatMap((item) =>
+          item.storage_path ? [item.storage_path] : [],
+        );
+        const urls = new Map<string, string>();
+
+        if (paths.length > 0) {
+          const { data: signed, error: signError } = await supabase.storage
+            .from(PROJECT_IMAGE_BUCKET)
+            .createSignedUrls(paths, 600);
+
+          if (signError) throw signError;
+
+          for (const image of signed ?? []) {
+            if (image.path && image.signedUrl && !image.error) {
+              urls.set(image.path, image.signedUrl);
+            }
+          }
+        }
+
+        const items = next.items.map((item) => ({
+          ...item,
+          url: item.storage_path ? urls.get(item.storage_path) : undefined,
+        }));
+
+        if (!cancelled) {
+          setPage((previous) => ({
+            ...next,
+            items:
+              request.offset > 0 && previous
+                ? [...previous.items, ...items]
+                : items,
+          }));
+        }
+      } catch (error) {
+        if (!cancelled) {
+          console.error("공개 시공 사례 조회 오류", error);
+          setFailed(true);
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+
+    void load();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [companyId, projectId, request]);
+
+  return {
+    page,
+    loading,
+    failed,
+    retry: () => setRequest({ offset: request.offset }),
+    loadMore: () => setRequest({ offset: page?.items.length ?? 0 }),
+  };
+}
+
+function PageActions({
+  result,
+  moreLabel,
+}: {
+  result: ReturnType<typeof useProjectPage>;
+  moreLabel: string;
+}) {
+  if (result.loading) {
+    return <p role="status">불러오는 중입니다.</p>;
+  }
+
+  if (result.failed) {
+    return (
+      <div className="space-y-2">
+        <p>시공 포트폴리오를 불러오지 못했습니다.</p>
+        <button
+          type="button"
+          className="rounded-xl border px-4 py-2"
+          onClick={result.retry}
+        >
+          다시 시도
+        </button>
+      </div>
+    );
+  }
+
+  if (!result.page?.has_more) return null;
+
+  return (
+    <button
+      type="button"
+      className="rounded-xl border px-4 py-2"
+      onClick={result.loadMore}
+    >
+      {moreLabel}
+    </button>
+  );
+}
+
+export function PublicProjectCards({ companyId }: { companyId: string }) {
+  const result = useProjectPage(companyId);
+  const items = result.page?.items ?? [];
+
+  return (
+    <div className="space-y-4">
+      {items.length === 0 && !result.loading && !result.failed && (
+        <p className="text-muted-foreground">공개된 시공 사례가 없습니다.</p>
+      )}
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {items.map((item) => (
+          <Link
+            key={item.id}
+            to={`/paper-hanger/companies/${companyId}/projects/${item.id}`}
+            className="overflow-hidden rounded-xl border hover:bg-muted"
+          >
+            {item.url ? (
+              <img
+                src={item.url}
+                alt=""
+                loading="lazy"
+                className="aspect-video w-full object-cover"
+              />
+            ) : (
+              <div className="grid aspect-video place-items-center bg-muted">
+                대표 사진 없음
+              </div>
+            )}
+            <h3 className="p-4 font-semibold">{item.title}</h3>
+          </Link>
+        ))}
+      </div>
+
+      <PageActions result={result} moreLabel="시공 사례 더 보기" />
+    </div>
+  );
+}
+
+function ProjectDetailContent({
+  companyId,
+  projectId,
+}: {
+  companyId: string;
+  projectId: string;
+}) {
+  const result = useProjectPage(companyId, projectId);
+  const project = result.page?.project;
+
+  return (
+    <main className="mx-auto max-w-7xl space-y-6 px-4 py-8">
+      <Link to={`/paper-hanger/companies/${companyId}`} className="underline">
+        ← 업체 상세로 돌아가기
+      </Link>
+
+      {project ? (
+        <>
+          <section className="space-y-3 rounded-2xl border bg-card p-6">
+            <p className="text-sm text-muted-foreground">
+              {project.location} · {project.category}
+            </p>
+            <h1 className="text-3xl font-bold">{project.title}</h1>
+            <h2 className="text-xl font-semibold">시공 내용</h2>
+            <p className="whitespace-pre-wrap leading-7">
+              {project.description || "등록된 시공 설명이 없습니다."}
+            </p>
+          </section>
+
+          <section className="space-y-4 rounded-2xl border bg-card p-6">
+            <h2 className="text-xl font-semibold">시공 사진</h2>
+            <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {result.page?.items.map((item, index) =>
+                item.url ? (
+                  <a
+                    key={item.id}
+                    href={item.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={`시공 사진 ${index + 1} 크게 보기`}
+                  >
+                    <img
+                      src={item.url}
+                      alt={`시공 사진 ${index + 1}`}
+                      loading="lazy"
+                      className="block h-auto w-full rounded-xl"
+                    />
+                  </a>
+                ) : (
+                  <p key={item.id} className="rounded-xl bg-muted p-4">
+                    사진을 불러올 수 없습니다.
+                  </p>
+                ),
+              )}
+            </div>
+            <PageActions result={result} moreLabel="사진 더 보기" />
+          </section>
+
+          <section className="space-y-4 rounded-2xl border bg-card p-6">
+            <h2 className="text-xl font-semibold">업체 문의</h2>
+            <CompanyContact phone={result.page?.phone ?? null} />
+          </section>
+        </>
+      ) : result.loading || result.failed ? (
+        <PageActions result={result} moreLabel="사진 더 보기" />
+      ) : (
+        <p>현재 공개된 시공 사례를 확인할 수 없습니다.</p>
+      )}
+    </main>
+  );
+}
+
+export default function PublicProjectDetail() {
+  const { id, projectId } = useParams();
+
+  if (!id || !projectId) return null;
+
+  return (
+    <ProjectDetailContent
+      key={`${id}:${projectId}`}
+      companyId={id}
+      projectId={projectId}
+    />
+  );
+}

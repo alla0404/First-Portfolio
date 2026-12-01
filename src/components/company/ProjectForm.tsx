@@ -8,7 +8,6 @@ import type { CompanyType } from "@/types/company.type";
 
 import {
   PROJECT_CATEGORIES,
-  MAX_PROJECT_IMAGES,
   type CompanyProjectFormData,
   type EditableProjectImage,
 } from "@/types/company-project.type";
@@ -188,11 +187,6 @@ export function ProjectForm(props: Props) {
       return;
     }
 
-    if (imageCount > MAX_PROJECT_IMAGES[companyType]) {
-      toast.warning("최대 사진 등록 수를 초과했습니다.");
-      return;
-    }
-
     // ★ 수정 모드
     if (props.mode === "edit") {
       if (!images.some((image) => image.id === coverId)) {
@@ -331,7 +325,6 @@ export function ProjectForm(props: Props) {
       <section className="rounded-2xl border bg-card p-6">
         {isEdit ? (
           <ProjectImageManager
-            companyType={companyType}
             images={images}
             coverId={coverId}
             onChange={handleImagesChange}

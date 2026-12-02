@@ -3,14 +3,15 @@ import { Card, Separator } from "../ui";
 import type { Topic } from "@/types/topic.type";
 import dayjs from "dayjs";
 import relativeTime from "dayjs/plugin/relativeTime";
-import "dayjs/locale/ko"; // 한국어로 출력하려면
+import "dayjs/locale/ko";
 import { useNavigate } from "react-router";
 import { supabase } from "@/lib/supabase";
-import { toast } from "sonner";
 import { useEffect, useState } from "react";
 
+// ★ 불필요해진 toast import 제거
+
 dayjs.extend(relativeTime);
-dayjs.locale("ko"); // 한국어로 설정
+dayjs.locale("ko");
 
 interface Props {
   props: Topic;
@@ -32,6 +33,7 @@ function extractTextFromContent(content: string | any[], maxChars = 200) {
         for (const child of block.content) {
           if (child?.text) {
             result += child.text + " ";
+
             if (result.length >= maxChars) {
               return result.slice(0, maxChars) + "...";
             }
@@ -39,6 +41,7 @@ function extractTextFromContent(content: string | any[], maxChars = 200) {
         }
       }
     }
+
     return result.trim();
   } catch (error) {
     console.log("콘텐츠 파싱 실패: ", error);
@@ -46,39 +49,51 @@ function extractTextFromContent(content: string | any[], maxChars = 200) {
   }
 }
 
+// ★ 공개 프로필에서 닉네임만 조회
 async function findUserById(id: string) {
   try {
-    const { data: user, error } = await supabase
-      .from("user")
-      .select("*")
-      .eq("id", id);
+    const { data, error } = await supabase
+      .from("profiles")
+      .select("nickname")
+      .eq("id", id)
+      .maybeSingle();
 
     if (error) {
-      toast.error(error.message);
-      return;
+      console.error("프로필 조회 실패:", error);
+      return "알 수 없는 사용자";
     }
-    if (user && user.length > 0) {
-      return user[0].email.split("@")[0] + "님";
-    } else {
-      return "알수 없는 사용자";
-    }
+
+    return data?.nickname || "알 수 없는 사용자";
   } catch (error) {
     console.error(error);
-    throw error;
+    return "알 수 없는 사용자";
   }
 }
 
 export function NewTopicCard({ props }: Props) {
   const navigate = useNavigate();
-  const [nickname, setNickname] = useState<string>("");
 
+  // ★ 닉네임 초기값 설정
+  const [nickname, setNickname] = useState<string>("작성자");
+
+  // ★ 작성자 닉네임 조회
   useEffect(() => {
-    async function fetchAuthEmail() {
-      const nickname = await findUserById(props.author);
-      setNickname(nickname || "알 수 없는 사용자");
+    let cancelled = false;
+
+    async function fetchNickname() {
+      const name = await findUserById(props.author);
+
+      if (!cancelled) {
+        setNickname(name);
+      }
     }
-    fetchAuthEmail();
-  }, []);
+
+    fetchNickname();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [props.author]);
 
   return (
     <Card
@@ -92,21 +107,24 @@ export function NewTopicCard({ props }: Props) {
             <CaseSensitive size={16} className="text-muted-foreground" />
             <p>{props.title}</p>
           </h3>
+
           {/* 본문 */}
           <p className="line-clamp-3 text-muted-foreground">
             {extractTextFromContent(props.content)}
           </p>
         </div>
+
         <img
           src={props.thumbnail}
           alt="@THUMBNAIL"
           className="w-35 h-35 aspect-square rounded-lg object-cover"
         />
       </div>
+
       <Separator />
+
       <div className="w-full flex items-center justify-between">
         <p>{nickname}</p>
-        {/* <p>{dayjs(props.created_at).format("YYYY. MM. DD")}</p> */}
         <p>{dayjs(props.created_at).fromNow()}</p>
       </div>
     </Card>

@@ -25,3 +25,15 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# VS Code 로컬 수정 이력
+.history/
+
+# Supabase CLI 임시 파일
+supabase/.temp/
+
+# 환경변수 및 데이터베이스 백업
+.env
+.env.*
+!.env.example
+*.dump

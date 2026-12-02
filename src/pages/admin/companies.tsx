@@ -110,6 +110,16 @@ export default function AdminCompanies() {
         error: authError,
       } = await supabase.auth.getUser();
 
+      // ★ 인증 오류 상세 확인
+      if (authError) {
+        console.error("관리자 페이지 인증 오류:", {
+          message: authError.message,
+          status: authError.status,
+          name: authError.name,
+        });
+      }
+
+      // ★ 로그인 상태 확인
       if (authError || !user) {
         setIsAdmin(false);
         setCompanies([]);
@@ -121,6 +131,11 @@ export default function AdminCompanies() {
 
         return;
       }
+
+      // ★ 사용자 권한 확인
+      console.log("관리자 페이지 인증 확인:", {
+        role: user.app_metadata?.role ?? "일반 회원",
+      });
 
       // 관리자 권한 확인
       if (user.app_metadata?.role !== "admin") {

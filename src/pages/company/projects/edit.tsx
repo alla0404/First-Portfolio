@@ -282,6 +282,7 @@ export default function EditCompanyProject() {
     location: project.location,
     category: project.category,
     description: project.description,
+    content: project.content,
     is_public: project.is_public,
   };
 
@@ -370,6 +371,7 @@ export default function EditCompanyProject() {
       <ProjectForm
         key={project.id}
         mode="edit"
+        companyId={company.id}
         companyType={company.company_type}
         initialData={initialData}
         initialImages={initialImages}

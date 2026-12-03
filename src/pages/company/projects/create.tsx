@@ -242,6 +242,7 @@ export default function CreateCompanyProject() {
 
       {/* 시공 사례 입력 폼 */}
       <ProjectForm
+        companyId={company.id}
         companyType={company.company_type}
         onSubmit={handleSubmit}
         loading={loading}

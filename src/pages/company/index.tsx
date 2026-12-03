@@ -11,7 +11,8 @@ import {
   CompanyFilter,
 } from "@/components/company";
 
-import type { PublicCompany } from "@/types/company.type";
+import { CompanyAdvancedFilter } from "@/components/company/CompanyAdvancedFilter";
+import type { CompanyType, PublicCompany } from "@/types/company.type";
 
 const PAGE_SIZE = 50;
 
@@ -22,6 +23,8 @@ export default function CompanyList() {
   const [search, setSearch] = useState("");
   const [keyword, setKeyword] = useState("");
   const [category, setCategory] = useState("전체");
+  const [region, setRegion] = useState("전체");
+  const [companyType, setCompanyType] = useState<CompanyType | "all">("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -39,8 +42,11 @@ export default function CompanyList() {
         let offset = 0;
 
         while (true) {
-          const { data, error } = await supabase.rpc("get_public_companies", {
+          const { data, error } = await supabase.rpc("get_public_companies_v2", {
             p_search: keyword,
+            p_region: region === "전체" ? "" : region,
+            p_specialty: category === "전체" || category === "종합 인테리어" ? "" : category,
+            p_company_type: category === "종합 인테리어" ? "general" : companyType,
             p_limit: PAGE_SIZE,
             p_offset: offset,
           });
@@ -79,7 +85,7 @@ export default function CompanyList() {
     return () => {
       cancelled = true;
     };
-  }, [keyword, retry]);
+  }, [keyword, retry, region, category, companyType]);
 
   // 2. 검색 실행
   const handleSearch = () => {
@@ -91,18 +97,12 @@ export default function CompanyList() {
     setSearch("");
     setKeyword("");
     setCategory("전체");
+    setRegion("전체");
+    setCompanyType("all");
   };
 
   // 4. 전문 분야 필터
-  const filteredCompanies = companies.filter((company) => {
-    if (category === "전체") return true;
-
-    if (category === "종합 인테리어") {
-      return company.company_type === "general";
-    }
-
-    return company.specialty.includes(category);
-  });
+  const filteredCompanies = companies;
 
   return (
     <main className="mx-auto max-w-7xl space-y-8 px-4 py-8">
@@ -131,7 +131,8 @@ export default function CompanyList() {
         />
 
         {/* 전문 분야 필터 */}
-        <CompanyFilter selected={category} onChange={setCategory} />
+        <CompanyAdvancedFilter region={region} companyType={companyType} onRegionChange={setRegion} onCompanyTypeChange={(value) => { setCompanyType(value); if (category === "종합 인테리어" && value === "specialist") setCategory("전체"); }} />
+        <CompanyFilter selected={category} onChange={(value) => { setCategory(value); if (value === "종합 인테리어") setCompanyType("general"); }} />
       </section>
 
       {/* 검색 결과 */}

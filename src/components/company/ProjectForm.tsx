@@ -1,3 +1,4 @@
+import { ProjectContentEditor, projectPlainText } from "./ProjectContentEditor";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { Save, LoaderCircle, Eye, EyeOff } from "lucide-react";
@@ -20,6 +21,7 @@ import { ProjectImageManager } from "./ProjectImageManager";
 // ==========================================
 
 interface BaseProps {
+  companyId: string;
   companyType: CompanyType;
   loading?: boolean;
   progress?: number;
@@ -99,7 +101,8 @@ export function ProjectForm(props: Props) {
 
   const [processing, setProcessing] = useState(false);
 
-  const disabled = loading || processing;
+  const [bodyUploading, setBodyUploading] = useState(false);
+  const disabled = loading || processing || bodyUploading;
 
   // 임시 이미지 주소 관리
   const imagesRef = useRef(images);
@@ -174,8 +177,8 @@ export function ProjectForm(props: Props) {
       return;
     }
 
-    if (!formData.description.trim()) {
-      toast.warning("시공 내용을 입력해 주세요.");
+    if (!formData.description.trim() || formData.description.length > 5000) {
+      toast.warning("시공 내용을 1~5000자로 입력해 주세요.");
       return;
     }
 
@@ -302,17 +305,9 @@ export function ProjectForm(props: Props) {
             시공 내용 *
           </label>
 
-          <textarea
-            id="project-description"
-            value={formData.description}
-            onChange={(e) => handleChange("description", e.target.value)}
-            placeholder="사용한 자재, 시공 과정, 작업 특징 등을 작성해 주세요."
-            rows={10}
-            maxLength={5000}
-            disabled={disabled}
-            required
-            className={`${inputClass} resize-y leading-7`}
-          />
+          <div className="rounded-md border py-3">
+            <ProjectContentEditor companyId={props.companyId} onUploading={setBodyUploading} content={formData.content} description={formData.description} readonly={loading || processing} onChange={(content) => setFormData(prev => ({...prev, content, description: projectPlainText(content)}))} />
+          </div>
 
           <p className="text-right text-xs text-muted-foreground">
             {formData.description.length} / 5000

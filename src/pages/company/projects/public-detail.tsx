@@ -1,3 +1,5 @@
+import { ProjectContentEditor } from "@/components/company/ProjectContentEditor";
+import type { Block } from "@blocknote/core";
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 
@@ -17,6 +19,7 @@ interface ProjectPage {
   project: {
     title: string;
     description: string | null;
+    content?: Block[] | null;
     location: string;
     category: string;
     cover_path: string | null;
@@ -299,9 +302,7 @@ function ProjectDetailContent({
               </p>
               <h1 className="text-3xl font-bold">{project.title}</h1>
               <h2 className="text-xl font-semibold">시공 내용</h2>
-              <p className="whitespace-pre-wrap leading-7">
-                {project.description || "등록된 시공 설명이 없습니다."}
-              </p>
+              {project.content?.length ? <ProjectContentEditor key={JSON.stringify(project.content)} content={project.content} description={project.description ?? ""} readonly /> : <p className="whitespace-pre-wrap leading-7">{project.description || "등록된 시공 설명이 없습니다."}</p>}
             </section>
 
             <section className="space-y-4 rounded-2xl border bg-card p-6">

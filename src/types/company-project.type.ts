@@ -1,3 +1,4 @@
+import type { Block } from "@blocknote/core";
 // 시공 사례 데이터 타입
 export interface CompanyProject {
   id: string;
@@ -6,6 +7,7 @@ export interface CompanyProject {
   location: string;
   category: string;
   description: string;
+  content?: Block[] | null;
   is_public: boolean;
   // ★ 추가: 시공 사례 삭제 대기 상태
   deletion_pending: boolean;
@@ -34,6 +36,7 @@ export interface CompanyProjectFormData {
   location: string;
   category: string;
   description: string;
+  content?: Block[] | null;
   is_public: boolean;
 }
 

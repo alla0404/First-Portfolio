@@ -116,6 +116,7 @@ export async function createCompanyProject({
         location: formData.location.trim(),
         category: formData.category,
         description: formData.description.trim(),
+        content: formData.content ?? null,
         is_public: false,
       });
 
@@ -474,12 +475,13 @@ export async function updateCompanyProject({
     }
 
     // 수정 RPC 실행
-    const { data, error } = await supabase.rpc("update_company_project", {
+    const { data, error } = await supabase.rpc("update_company_project_with_content", {
       p_project_id: projectId,
       p_title: formData.title.trim(),
       p_location: formData.location.trim(),
       p_category: formData.category,
       p_description: formData.description.trim(),
+      p_content: formData.content ?? null,
       p_is_public: formData.is_public,
       p_image_paths: imagePaths,
       p_cover_path: coverPath,

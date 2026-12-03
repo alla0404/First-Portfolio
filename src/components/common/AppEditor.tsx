@@ -1,3 +1,4 @@
+import { resolveTopicImageUrl, uploadTopicContentImage } from "@/lib/topic-image";
 import { useCreateBlockNote } from "@blocknote/react";
 // Or, you can use ariakit, shadcn, etc.
 import { BlockNoteView } from "@blocknote/mantine";
@@ -18,6 +19,8 @@ export function AppEditor({ props, setContent, readonly }: Props) {
   const locale = ko;
   // Create a new editor instance
   const editor = useCreateBlockNote({
+    uploadFile: async (file: File) => (await uploadTopicContentImage(file)).reference,
+    resolveFileUrl: resolveTopicImageUrl,
     dictionary: {
       ...locale,
       placeholders: {

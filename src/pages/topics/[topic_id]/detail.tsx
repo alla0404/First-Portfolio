@@ -1,3 +1,4 @@
+import { useTopicImage } from "@/lib/use-topic-image";
 import { AppEditor } from "@/components/common";
 import {
   AlertDialog,
@@ -28,6 +29,7 @@ export default function TopicDetail() {
   const [category, setCategory] = useState<string>("");
   const [title, setTitle] = useState<string>("");
   const [thumbnail, setThumbnail] = useState<string>("");
+  const thumbnailUrl = useTopicImage(thumbnail);
   const [content, setContent] = useState<string>("");
   const [createdAt, setCreatedAt] = useState<string>("");
 
@@ -42,7 +44,7 @@ export default function TopicDetail() {
         return;
       }
 
-      if (topic) {
+      if (topic?.length) {
         console.log(topic);
         setAuthor(topic[0].author);
         setCategory(topic[0].category);
@@ -81,7 +83,7 @@ export default function TopicDetail() {
       {/* 사진 + 제목 + 날짜 */}
       <div
         className="relative w-full h-60 md:h-100 bg-cover bg-center bg-no-repeat bg-accent"
-        style={{ backgroundImage: `url(${thumbnail})` }}
+        style={{ backgroundImage: `url(${thumbnailUrl})` }}
       >
         {/* 사진을 살짝 어둡게 처리하여 글씨가 잘 보이도록 설정 */}
         <div className="absolute inset-0 bg-black/30" />

@@ -1,3 +1,4 @@
+import { useTopicImage } from "@/lib/use-topic-image";
 import { CaseSensitive } from "lucide-react";
 import { Card, Separator } from "../ui";
 import type { Topic } from "@/types/topic.type";
@@ -72,6 +73,7 @@ async function findUserById(id: string) {
 
 export function NewTopicCard({ props }: Props) {
   const navigate = useNavigate();
+  const thumbnailUrl = useTopicImage(props.thumbnail);
 
   // ★ 닉네임 초기값 설정
   const [nickname, setNickname] = useState<string>("작성자");
@@ -115,7 +117,7 @@ export function NewTopicCard({ props }: Props) {
         </div>
 
         <img
-          src={props.thumbnail}
+          src={thumbnailUrl || undefined}
           alt="@THUMBNAIL"
           className="w-35 h-35 aspect-square rounded-lg object-cover"
         />
